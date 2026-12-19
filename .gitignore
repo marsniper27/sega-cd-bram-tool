@@ -1,5 +1,7 @@
 *.iso
 *.bin
+!ip.bin
+!sp.bin
 *.brm
 *.o
 __pycache__/

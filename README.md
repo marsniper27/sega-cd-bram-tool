@@ -14,17 +14,21 @@ A bootable disc image has to start with the security block from a US Sega CD dis
 
 ## Build the disc image
 
-You need SGDK's `as.exe` and `objcopy.exe`. Set `GDK` if SGDK is not at `G:\retro\Sega CD\sgdk211`.
+Install [Python 3](https://www.python.org/downloads/). The repository includes the assembled programs `ip.bin` and `sp.bin`, so SGDK is not required for a normal build.
 
 ```bat
 python build_iso.py "D:\games\Your Game (Track 01).bin"
 ```
 
+Use `--assemble` only if you change `ip.s` or `sp.s`. That path needs SGDK's `as.exe` and `objcopy.exe`. Set `GDK` if SGDK is not at `G:\retro\Sega CD\sgdk211`.
+
 Burn `scd_bram_tool.cue` with ImgBurn at 4x, or another low speed, for the best chance of a Sega CD reading the disc. Keep `scd_bram_tool.iso` beside the cue sheet. The image is MODE1/2048 and is meant for a US console BIOS.
 
 ## Flash the Nano
 
-Open `SegaCd_MEM_Transfer/SegaCd_MEM_Transfer.ino` in the Arduino IDE, or use arduino-cli. Many Nano clones need the old bootloader:
+Use the [Arduino IDE](https://www.arduino.cc/en/software) or [PlatformIO](https://platformio.org/install/ide?install=vscode). Open `SegaCd_MEM_Transfer/SegaCd_MEM_Transfer.ino`, select Arduino Nano, and for a clone choose the ATmega328P old bootloader. `platformio.ini` is set up for that clone case.
+
+arduino-cli, for a clone:
 
 ```bat
 arduino-cli compile --fqbn arduino:avr:nano:cpu=atmega328old SegaCd_MEM_Transfer

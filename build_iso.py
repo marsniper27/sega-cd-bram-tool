@@ -48,13 +48,18 @@ def main():
         help="Track 01 of a US Sega CD game you own, as .bin or a 2048-byte/sector image.",
     )
     parser.add_argument("-o", "--output", default="scd_bram_tool.iso")
+    parser.add_argument(
+        "--assemble",
+        action="store_true",
+        help="Rebuild ip.bin and sp.bin with SGDK before making the ISO.",
+    )
     args = parser.parse_args()
 
-    assemble("ip.s", "ip.bin")
+    if args.assemble or not (os.path.exists("ip.bin") and os.path.exists("sp.bin")):
+        assemble("ip.s", "ip.bin")
+        assemble("sp.s", "sp.bin")
     with open("ip.bin", "rb") as handle:
         ip_code = handle.read()
-
-    assemble("sp.s", "sp.bin")
     with open("sp.bin", "rb") as handle:
         sp_code = handle.read()
 

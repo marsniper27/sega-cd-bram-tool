@@ -133,14 +133,17 @@
       <ul>
         <li>A US Sega CD and a controller in port 1.</li>
         <li>An Arduino Nano, including clones that need the old bootloader, plus a USB cable.</li>
-        <li>A cable from controller port 2 to the Nano.</li>
-        <li>A blank CD-R, ImgBurn, and Track 01 of a US Sega CD game you own, used only to supply the boot header.</li>
-        <li>Python 3 with <code>pyserial</code>, and SGDK if you assemble the disc image yourself.</li>
+        <li>A cable from controller port 2 to the Nano. A spare controller cable can be used for this.</li>
+        <li>A blank CD-R, <a href="https://www.imgburn.com/">ImgBurn</a>, and Track 01 of a US Sega CD game you own, used only to supply the boot header.</li>
+        <li><a href="https://www.python.org/downloads/">Python 3</a>. The repository already includes the assembled disc programs, so the Sega CD assembler is not required.</li>
+        <li>The <a href="https://www.arduino.cc/en/software">Arduino IDE</a> or <a href="https://platformio.org/install/ide?install=vscode">PlatformIO</a>, to flash the Nano.</li>
       </ul>
     </section>
 
     <h2 style="margin-top:2rem">Wiring</h2>
     <p>Match the Nano pins to controller port 2. Connect ground, and leave the port's 5 volt pin unused.</p>
+    <p>One easy cable is a spare controller. Solder the controller wires to the Nano, and disconnect the controller board's 5 volt pad so the console cannot power the controller chip. If that chip boots, it drives the same wires the Nano needs. On the board in this photo, that 5 volt connection was lifted at the pad marked for pin 4. Other boards may label the 5 volt pad differently, so follow the VCC or 5V marking on your board.</p>
+    <img src="img/controller-cable.jpg" alt="Controller circuit board wired to a Nano, with the controller chip left unpowered" style="max-width:520px;margin:12px 0;border-radius:12px">
     <img src="img/port.svg" alt="Sega CD controller port pin numbers, looking into the socket" style="max-width:420px;margin:12px 0">
     <img src="img/wiring.svg" alt="Straight wiring from each Arduino Nano pin to one controller port pin">
     <table>
@@ -157,8 +160,14 @@
     </table>
 
     <h2 style="margin-top:2rem">Build and burn the disc</h2>
-    <p>The repository does not include a bootable image. A Sega CD disc must begin with the security block from a real US disc. Use your own game track:</p>
+    <p>The repository does not include a bootable image. A Sega CD disc must begin with the security block from a real US disc. It does include the assembled tool programs, <code>ip.bin</code> and <code>sp.bin</code>, so a normal build only needs Python 3 and your own game track.</p>
+    <ol>
+      <li>Install <a href="https://www.python.org/downloads/">Python 3</a>. During setup, enable the option that adds Python to PATH.</li>
+      <li>Download this repository from <a href="https://github.com/marsniper27/sega-cd-bram-tool">GitHub</a> and open a terminal in that folder.</li>
+      <li>Build the image from Track 01 of a US Sega CD game you own:</li>
+    </ol>
     <pre>python build_iso.py "D:\games\Your Game (Track 01).bin"</pre>
+    <p>SGDK is needed only if you change <code>ip.s</code> or <code>sp.s</code> and rebuild those programs with <code>python build_iso.py --assemble "..."</code>.</p>
     <div class="card">
       <h3>Burn with ImgBurn at 4x</h3>
       <p>Use <a href="https://www.imgburn.com/">ImgBurn</a> and write the cue sheet, not the ISO by itself. A low speed such as 4x gives the Sega CD the best chance of reading the disc.</p>
@@ -172,7 +181,25 @@
     </div>
 
     <h2 style="margin-top:2rem">Flash the Nano</h2>
-    <p>Upload <code>SegaCd_MEM_Transfer.ino</code>. For a clone with the old bootloader, select that processor option. The bridge speaks at 115200 baud and prints <code>SCD-BRIDGE v2</code> when it starts.</p>
+    <p>The bridge speaks at 115200 baud and prints <code>SCD-BRIDGE v2</code> when it starts. Many Nano clones need the old bootloader. If an upload fails, try that processor option before changing the wiring.</p>
+    <div class="card">
+      <h3>Arduino IDE</h3>
+      <ol>
+        <li>Install the <a href="https://www.arduino.cc/en/software">Arduino IDE</a>.</li>
+        <li>Open <code>SegaCd_MEM_Transfer/SegaCd_MEM_Transfer.ino</code>.</li>
+        <li>Choose Tools, Board, Arduino AVR Boards, Arduino Nano.</li>
+        <li>For a clone, set Processor to ATmega328P (Old Bootloader). An official Nano usually uses ATmega328P.</li>
+        <li>Select the Nano COM port, then click Upload.</li>
+      </ol>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h3>PlatformIO</h3>
+      <ol>
+        <li>Install <a href="https://platformio.org/install/ide?install=vscode">PlatformIO for VS Code</a>.</li>
+        <li>Open this repository folder. The included <code>platformio.ini</code> targets a Nano with the old bootloader.</li>
+        <li>Use PlatformIO Upload. If you have an official Nano with the new bootloader, change the board in <code>platformio.ini</code> to <code>nanoatmega328new</code>.</li>
+      </ol>
+    </div>
 
     <h2 style="margin-top:2rem">Back up or restore</h2>
     <div class="steps">
