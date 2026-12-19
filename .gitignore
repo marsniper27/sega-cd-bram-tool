@@ -5,4 +5,9 @@
 __pycache__/
 backup/
 file_check.py
+docs/capture_ui.py
+docs/render_screens.py
+docs/img/ui-396484.png
+docs/img/ui-657088.png
+docs/img/ui-save.png
 .DS_Store

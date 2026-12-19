@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 520" role="img" aria-labelledby="title desc">
+  <title id="title">Arduino Nano wired to Sega CD controller port 2</title>
+  <desc id="desc">Each Nano pin connects straight across to one controller port pin. Pin 5 and pin 9 are unused.</desc>
+  <rect width="980" height="520" rx="18" fill="#10243a"/>
+  <text x="32" y="40" fill="#e0a23a" font-family="Segoe UI, sans-serif" font-size="20" font-weight="700">Wiring diagram</text>
+  <text x="32" y="66" fill="#d5c7b2" font-family="Segoe UI, sans-serif" font-size="14">Connect each row straight across. Looking into the console socket, pin 1 is top-left.</text>
+
+  <g font-family="Segoe UI, sans-serif" font-size="16" fill="#f7f3ea">
+    <text x="48" y="112">Arduino Nano</text>
+    <text x="700" y="112">Controller port 2</text>
+  </g>
+
+  <g font-family="Consolas, monospace" font-size="18" fill="#10243a" font-weight="700">
+    <rect x="48" y="132" width="150" height="40" rx="8" fill="#f0c14b"/><text x="123" y="158" text-anchor="middle">D2</text>
+    <rect x="48" y="182" width="150" height="40" rx="8" fill="#7dcea0"/><text x="123" y="208" text-anchor="middle">D3</text>
+    <rect x="48" y="232" width="150" height="40" rx="8" fill="#6cb6ff"/><text x="123" y="258" text-anchor="middle">D4</text>
+    <rect x="48" y="282" width="150" height="40" rx="8" fill="#f0a0c0"/><text x="123" y="308" text-anchor="middle">D5</text>
+    <rect x="48" y="332" width="150" height="40" rx="8" fill="#e0a23a"/><text x="123" y="358" text-anchor="middle">D6</text>
+    <rect x="48" y="382" width="150" height="40" rx="8" fill="#c9b6ff"/><text x="123" y="408" text-anchor="middle">D7</text>
+    <rect x="48" y="432" width="150" height="40" rx="8" fill="#d0d5da"/><text x="123" y="458" text-anchor="middle">GND</text>
+  </g>
+
+  <g stroke-width="6" stroke-linecap="round">
+    <line x1="210" y1="152" x2="690" y2="152" stroke="#f0c14b"/>
+    <line x1="210" y1="202" x2="690" y2="202" stroke="#7dcea0"/>
+    <line x1="210" y1="252" x2="690" y2="252" stroke="#6cb6ff"/>
+    <line x1="210" y1="302" x2="690" y2="302" stroke="#f0a0c0"/>
+    <line x1="210" y1="352" x2="690" y2="352" stroke="#e0a23a"/>
+    <line x1="210" y1="402" x2="690" y2="402" stroke="#c9b6ff"/>
+    <line x1="210" y1="452" x2="690" y2="452" stroke="#d0d5da"/>
+  </g>
+
+  <g font-family="Segoe UI, sans-serif" font-size="16" fill="#10243a" font-weight="700">
+    <rect x="702" y="132" width="230" height="40" rx="8" fill="#f0c14b"/><text x="817" y="158" text-anchor="middle">Pin 1  Data 0</text>
+    <rect x="702" y="182" width="230" height="40" rx="8" fill="#7dcea0"/><text x="817" y="208" text-anchor="middle">Pin 2  Data 1</text>
+    <rect x="702" y="232" width="230" height="40" rx="8" fill="#6cb6ff"/><text x="817" y="258" text-anchor="middle">Pin 3  Data 2</text>
+    <rect x="702" y="282" width="230" height="40" rx="8" fill="#f0a0c0"/><text x="817" y="308" text-anchor="middle">Pin 4  Data 3</text>
+    <rect x="702" y="332" width="230" height="40" rx="8" fill="#e0a23a"/><text x="817" y="358" text-anchor="middle">Pin 6  TL</text>
+    <rect x="702" y="382" width="230" height="40" rx="8" fill="#c9b6ff"/><text x="817" y="408" text-anchor="middle">Pin 7  TH</text>
+    <rect x="702" y="432" width="230" height="40" rx="8" fill="#d0d5da"/><text x="817" y="458" text-anchor="middle">Pin 8  Ground</text>
+  </g>
+
+  <g transform="translate(390 118)">
+    <rect x="0" y="0" width="210" height="0" fill="none"/>
+  </g>
+  <text x="490" y="498" text-anchor="middle" fill="#d5c7b2" font-family="Segoe UI, sans-serif" font-size="14">Leave pin 5 (+5V) and pin 9 unused. Power the Nano from USB.</text>
+</svg>

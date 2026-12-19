@@ -5,41 +5,56 @@ from tkinter import filedialog, messagebox, ttk
 
 from bram_link import CMD_PING, dump_bram, list_serial_ports, open_bridge, restore_bram, send_command
 
+NAVY = "#10243a"
+PANEL = "#17324d"
+CREAM = "#f4efe4"
+AMBER = "#e0a23a"
+WHITE = "#f7f3ea"
+
 
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("Sega CD BRAM Tool")
-        self.geometry("640x420")
-        self.minsize(560, 380)
+        self.geometry("780x540")
+        self.minsize(740, 500)
+        self.configure(bg=NAVY)
 
         self.port = tk.StringVar()
         self.status = tk.StringVar(value="Boot the BRAM tool disc and wait for its menu.")
 
-        pad = {"padx": 12, "pady": 6}
-        ttk.Label(self, text="Sega CD backup RAM", font=("Segoe UI", 16, "bold")).pack(anchor="w", **pad)
-        ttk.Label(
-            self,
-            text="The PC asks the console to dump or restore. START and C still work as a fallback.",
-            wraplength=600,
-        ).pack(anchor="w", padx=12)
+        header = tk.Frame(self, bg=NAVY)
+        header.pack(fill="x", padx=18, pady=(16, 8))
+        tk.Label(header, text="SEGA CD BRAM TOOL", fg=AMBER, bg=NAVY, font=("Segoe UI", 11, "bold")).pack(anchor="w")
+        tk.Label(header, text="Back up or restore internal save RAM", fg=WHITE, bg=NAVY, font=("Segoe UI", 18, "bold")).pack(anchor="w")
+        tk.Label(
+            header,
+            text="Leave the disc menu on screen. The PC can start the transfer, and START or C still work.",
+            fg=CREAM,
+            bg=NAVY,
+            wraplength=720,
+            justify="left",
+        ).pack(anchor="w", pady=(4, 0))
 
-        row = ttk.Frame(self)
-        row.pack(fill="x", **pad)
-        ttk.Label(row, text="Nano port").pack(side="left")
+        body = tk.Frame(self, bg=PANEL)
+        body.pack(fill="both", expand=True, padx=18, pady=(0, 18))
+
+        row = tk.Frame(body, bg=PANEL)
+        row.pack(fill="x", padx=14, pady=14)
+        tk.Label(row, text="Nano port", fg=WHITE, bg=PANEL, font=("Segoe UI", 10, "bold")).pack(side="left")
         self.port_box = ttk.Combobox(row, textvariable=self.port, width=16, state="readonly")
         self.port_box.pack(side="left", padx=8)
         ttk.Button(row, text="Refresh", command=self.refresh_ports).pack(side="left")
-        ttk.Button(row, text="Check Nano", command=self.check_nano).pack(side="left", padx=8)
+        ttk.Button(row, text="1  Check Nano", command=self.check_nano).pack(side="left", padx=8)
 
-        buttons = ttk.Frame(self)
-        buttons.pack(fill="x", **pad)
-        ttk.Button(buttons, text="Back up console", command=self.backup).pack(side="left")
-        ttk.Button(buttons, text="Write file to console", command=self.restore).pack(side="left", padx=8)
+        buttons = tk.Frame(body, bg=PANEL)
+        buttons.pack(fill="x", padx=14)
+        ttk.Button(buttons, text="2  Back up console", command=self.backup).pack(side="left")
+        ttk.Button(buttons, text="3  Write file to console", command=self.restore).pack(side="left", padx=8)
 
-        ttk.Label(self, textvariable=self.status, wraplength=600).pack(anchor="w", **pad)
-        self.log = tk.Text(self, height=12, wrap="word")
-        self.log.pack(fill="both", expand=True, padx=12, pady=(0, 12))
+        tk.Label(body, textvariable=self.status, fg=AMBER, bg=PANEL, wraplength=720, justify="left").pack(anchor="w", padx=14, pady=10)
+        self.log = tk.Text(body, height=12, wrap="word", bg="#0c1b2c", fg=CREAM, insertbackground=CREAM, relief="flat")
+        self.log.pack(fill="both", expand=True, padx=14, pady=(0, 14))
         self.refresh_ports()
 
     def refresh_ports(self):

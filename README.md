@@ -20,7 +20,7 @@ You need SGDK's `as.exe` and `objcopy.exe`. Set `GDK` if SGDK is not at `G:\retr
 python build_iso.py "D:\games\Your Game (Track 01).bin"
 ```
 
-Burn `scd_bram_tool.cue` with `scd_bram_tool.iso`. The image is MODE1/2048 and is meant for a US console BIOS.
+Burn `scd_bram_tool.cue` with ImgBurn at 4x, or another low speed, for the best chance of a Sega CD reading the disc. Keep `scd_bram_tool.iso` beside the cue sheet. The image is MODE1/2048 and is meant for a US console BIOS.
 
 ## Flash the Nano
 
