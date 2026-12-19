@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sega CD BRAM Tool</title>
+  <style>
+    :root {
+      --ink: #14202b;
+      --paper: #f4efe4;
+      --panel: #fffaf1;
+      --line: #d7cbb6;
+      --navy: #1c3d5a;
+      --amber: #c47b12;
+      --green: #1f7a4d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, #f7d7a2 0, transparent 28rem),
+        var(--paper);
+      font: 18px/1.55 Georgia, "Times New Roman", serif;
+    }
+    main { max-width: 820px; margin: 0 auto; padding: 48px 22px 80px; }
+    h1, h2 { font-family: "Trebuchet MS", "Segoe UI", sans-serif; line-height: 1.15; }
+    h1 { font-size: 3rem; margin: 0 0 8px; color: var(--navy); }
+    h2 { margin-top: 2.2rem; color: var(--navy); }
+    .kicker {
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      font: 700 0.78rem/1 "Trebuchet MS", sans-serif;
+      color: var(--amber);
+    }
+    .note, .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 16px 18px;
+    }
+    .note { border-left: 6px solid var(--amber); margin: 22px 0; }
+    a { color: var(--navy); }
+    code, pre {
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.92rem;
+    }
+    pre {
+      overflow-x: auto;
+      background: #1c3d5a;
+      color: #f4efe4;
+      padding: 14px 16px;
+      border-radius: 10px;
+    }
+    table { width: 100%; border-collapse: collapse; background: var(--panel); }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+    .ok { color: var(--green); font-weight: 700; }
+    footer { margin-top: 3rem; color: #5c564c; }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="kicker">Sega CD backup RAM</p>
+    <h1>BRAM Tool</h1>
+    <p>Copy the Sega CD internal backup RAM to a PC, and write a saved image back, before a battery or FRAM mod.</p>
+
+    <div class="note">
+      <strong>AI was used to help create this project.</strong>
+      The disc program, Nano bridge, PC app, and this guide were built with AI assistance, then checked against the console transfer protocol. The earlier dump and restore path was tested on hardware. The PC-command version still needs a burned disc and a console test.
+    </div>
+
+    <p class="card">
+      Source and downloads:
+      <a href="https://github.com/marsniper27/sega-cd-bram-tool">github.com/marsniper27/sega-cd-bram-tool</a>
+    </p>
+
+    <h2>What you need</h2>
+    <ul>
+      <li>A US Sega CD and a controller in port 1.</li>
+      <li>An Arduino Nano, including clones that need the old bootloader, plus a USB cable.</li>
+      <li>A cable from controller port 2 to the Nano.</li>
+      <li>A blank CD-R, and Track 01 of a US Sega CD game you own, used only to supply the boot header.</li>
+      <li>Python 3 with <code>pyserial</code>, and SGDK if you assemble the disc image yourself.</li>
+    </ul>
+
+    <h2>Wiring</h2>
+    <p>Power the Nano from USB. Connect Nano ground to port 2 pin 8. Leave port 2 pin 5 disconnected.</p>
+    <table>
+      <thead><tr><th>Nano</th><th>Controller port 2</th><th>Signal</th></tr></thead>
+      <tbody>
+        <tr><td>D2</td><td>Pin 1</td><td>Data 0</td></tr>
+        <tr><td>D3</td><td>Pin 2</td><td>Data 1</td></tr>
+        <tr><td>D4</td><td>Pin 3</td><td>Data 2</td></tr>
+        <tr><td>D5</td><td>Pin 4</td><td>Data 3</td></tr>
+        <tr><td>D6</td><td>Pin 6</td><td>TL, driven by the Nano</td></tr>
+        <tr><td>D7</td><td>Pin 7</td><td>TH, driven by the console</td></tr>
+        <tr><td>GND</td><td>Pin 8</td><td>Ground</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Build and burn the disc</h2>
+    <p>The repository does not include a bootable image. A Sega CD disc must begin with the security block from a real US disc. Use your own game track:</p>
+    <pre>python build_iso.py "D:\games\Your Game (Track 01).bin"</pre>
+    <p>Burn <code>scd_bram_tool.cue</code> together with <code>scd_bram_tool.iso</code>. This build targets a US BIOS.</p>
+
+    <h2>Flash the Nano</h2>
+    <p>Upload <code>SegaCd_MEM_Transfer.ino</code>. For a clone with the old bootloader, select that processor option. The bridge speaks at 115200 baud and prints <code>SCD-BRIDGE v2</code> when it starts.</p>
+
+    <h2>Back up or restore</h2>
+    <ol>
+      <li>Connect the Nano, then boot the BRAM tool disc.</li>
+      <li>Wait until the screen says <code>START = DUMP</code>, <code>C = RESTORE</code>, and <code>OR USE THE PC APP</code>.</li>
+      <li>Run <code>python bram_app.py</code>, choose the Nano COM port, and use Back up or Write.</li>
+    </ol>
+    <p>The PC asks the console to start. You can still press START to dump or C to restore, and use <code>--manual</code> with <code>scd_bram.py</code>.</p>
+    <p>A written image is 8192 bytes. The console checks the CRC before it touches backup RAM. <span class="ok">Green DONE</span> means the write and the read-back matched. A red screen means backup RAM was left unchanged, unless the message says verify failed.</p>
+    <p>After a transfer, reset the console before starting a game. To inspect save names without deleting them, open the CD player memory screen and choose ERASE ITEM RAM, then leave without confirming a delete.</p>
+
+    <h2>Keep your own files</h2>
+    <p>Build disc images and save dumps stay on your machine. Do not publish a game's security block or someone else's backup RAM.</p>
+
+    <footer>
+      Guide for the Sega CD BRAM Tool. AI was used to help create the project.
+    </footer>
+  </main>
+</body>
+</html>
