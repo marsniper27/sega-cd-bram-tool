@@ -3,6 +3,9 @@
 !ip.bin
 !sp.bin
 *.brm
+*.scdsave
+save_library/
+settings.json
 *.o
 __pycache__/
 backup/
@@ -12,4 +15,6 @@ docs/render_screens.py
 docs/img/ui-396484.png
 docs/img/ui-657088.png
 docs/img/ui-save.png
+docs/img/ui-library-check.png
+docs/img/ui-library.png
 .DS_Store

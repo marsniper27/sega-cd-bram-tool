@@ -1,61 +1,181 @@
-"""Desktop app for dumping and restoring Sega CD internal backup RAM."""
+"""Desktop app for dumping, restoring, and arranging Sega CD internal backup RAM."""
+import tempfile
 import threading
 import tkinter as tk
+from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from bram_link import CMD_PING, dump_bram, list_serial_ports, open_bridge, restore_bram, send_command
+from bram_files import (
+    build_image,
+    extract_to_library,
+    free_blocks_for,
+    list_saves,
+    load_library,
+)
+from bram_link import (
+    CMD_PING,
+    dump_bram,
+    list_serial_ports,
+    load_memory_size,
+    open_bridge,
+    restore_bram,
+    save_memory_size,
+    send_command,
+)
+
+SIZE_LABELS = {
+    8192: "8 KB, standard internal backup RAM",
+    32768: "32 KB, FM18W08 FRAM with 32 KB BIOS",
+}
+LABEL_SIZES = {label: size for size, label in SIZE_LABELS.items()}
 
 NAVY = "#10243a"
 PANEL = "#17324d"
 CREAM = "#f4efe4"
 AMBER = "#e0a23a"
 WHITE = "#f7f3ea"
+LIBRARY = Path(__file__).resolve().parent / "save_library"
 
 
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("Sega CD BRAM Tool")
-        self.geometry("780x540")
-        self.minsize(740, 500)
+        self.geometry("860x760")
+        self.minsize(780, 600)
         self.configure(bg=NAVY)
 
         self.port = tk.StringVar()
+        self.memory_size = load_memory_size()
+        self.size_choice = tk.StringVar(value=SIZE_LABELS[self.memory_size])
         self.status = tk.StringVar(value="Boot the BRAM tool disc and wait for its menu.")
+        self.library_status = tk.StringVar(value="Import a backup to separate its game saves.")
+        self.checked = set()
+        self.library_items = {}
 
         header = tk.Frame(self, bg=NAVY)
         header.pack(fill="x", padx=18, pady=(16, 8))
         tk.Label(header, text="SEGA CD BRAM TOOL", fg=AMBER, bg=NAVY, font=("Segoe UI", 11, "bold")).pack(anchor="w")
-        tk.Label(header, text="Back up or restore internal save RAM", fg=WHITE, bg=NAVY, font=("Segoe UI", 18, "bold")).pack(anchor="w")
+        tk.Label(header, text="Back up, restore, and swap internal saves", fg=WHITE, bg=NAVY, font=("Segoe UI", 18, "bold")).pack(anchor="w")
+
+        style = ttk.Style(self)
+        style.configure("TNotebook", background=NAVY, borderwidth=0)
+        style.configure("TNotebook.Tab", padding=(14, 6))
+
+        tabs = ttk.Notebook(self)
+        tabs.pack(fill="both", expand=True, padx=18, pady=(0, 18))
+        transfer = tk.Frame(tabs, bg=PANEL)
+        library = tk.Frame(tabs, bg=PANEL)
+        tabs.add(transfer, text="Transfer")
+        tabs.add(library, text="Save library")
+        self.build_transfer(transfer)
+        self.build_library(library)
+        self.refresh_ports()
+        self.refresh_library()
+
+    def build_transfer(self, body):
         tk.Label(
-            header,
+            body,
             text="Leave the disc menu on screen. The PC can start the transfer, and START or C still work.",
             fg=CREAM,
-            bg=NAVY,
-            wraplength=720,
+            bg=PANEL,
+            wraplength=760,
             justify="left",
-        ).pack(anchor="w", pady=(4, 0))
-
-        body = tk.Frame(self, bg=PANEL)
-        body.pack(fill="both", expand=True, padx=18, pady=(0, 18))
+        ).pack(anchor="w", padx=14, pady=(14, 4))
 
         row = tk.Frame(body, bg=PANEL)
-        row.pack(fill="x", padx=14, pady=14)
+        row.pack(fill="x", padx=14, pady=10)
         tk.Label(row, text="Nano port", fg=WHITE, bg=PANEL, font=("Segoe UI", 10, "bold")).pack(side="left")
         self.port_box = ttk.Combobox(row, textvariable=self.port, width=16, state="readonly")
         self.port_box.pack(side="left", padx=8)
         ttk.Button(row, text="Refresh", command=self.refresh_ports).pack(side="left")
         ttk.Button(row, text="1  Check Nano", command=self.check_nano).pack(side="left", padx=8)
 
+        size_row = tk.Frame(body, bg=PANEL)
+        size_row.pack(fill="x", padx=14, pady=(0, 8))
+        tk.Label(size_row, text="Backup RAM size", fg=WHITE, bg=PANEL, font=("Segoe UI", 10, "bold")).pack(side="left")
+        size_box = ttk.Combobox(
+            size_row,
+            textvariable=self.size_choice,
+            values=list(SIZE_LABELS.values()),
+            width=36,
+            state="readonly",
+        )
+        size_box.pack(side="left", padx=8)
+        size_box.bind("<<ComboboxSelected>>", self.change_size)
+        tk.Label(
+            body,
+            text="Choose 32 KB only for an FM18W08 mod whose BIOS and address wiring expose the full 32 KB. "
+            "A 32 KB write on memory that still mirrors the first 8 KB can overwrite the original saves. "
+            "This choice is remembered the next time the app opens.",
+            fg=CREAM,
+            bg=PANEL,
+            wraplength=760,
+            justify="left",
+        ).pack(anchor="w", padx=14, pady=(0, 6))
+
         buttons = tk.Frame(body, bg=PANEL)
         buttons.pack(fill="x", padx=14)
         ttk.Button(buttons, text="2  Back up console", command=self.backup).pack(side="left")
         ttk.Button(buttons, text="3  Write file to console", command=self.restore).pack(side="left", padx=8)
 
-        tk.Label(body, textvariable=self.status, fg=AMBER, bg=PANEL, wraplength=720, justify="left").pack(anchor="w", padx=14, pady=10)
-        self.log = tk.Text(body, height=12, wrap="word", bg="#0c1b2c", fg=CREAM, insertbackground=CREAM, relief="flat")
+        tk.Label(body, textvariable=self.status, fg=AMBER, bg=PANEL, wraplength=760, justify="left").pack(anchor="w", padx=14, pady=10)
+        self.log = tk.Text(body, height=14, wrap="word", bg="#0c1b2c", fg=CREAM, insertbackground=CREAM, relief="flat")
         self.log.pack(fill="both", expand=True, padx=14, pady=(0, 14))
-        self.refresh_ports()
+
+    def build_library(self, body):
+        tk.Label(
+            body,
+            text="Separate the saves in a backup, then check the saves to put into a new RAM set. The library can hold more saves than fit on the console at once.",
+            fg=CREAM,
+            bg=PANEL,
+            wraplength=780,
+            justify="left",
+        ).pack(anchor="w", padx=14, pady=(14, 8))
+
+        buttons = tk.Frame(body, bg=PANEL)
+        buttons.pack(fill="x", padx=14)
+        ttk.Button(buttons, text="Import saves from backup", command=self.import_backup).pack(side="left")
+        ttk.Button(buttons, text="Create RAM set", command=self.create_set).pack(side="left", padx=8)
+        ttk.Button(buttons, text="Upload selected set to console", command=self.upload_set).pack(side="left")
+        ttk.Button(buttons, text="Refresh", command=self.refresh_library).pack(side="left", padx=8)
+
+        columns = ("use", "name", "blocks", "mode", "source")
+        self.tree = ttk.Treeview(body, columns=columns, show="headings", selectmode="browse", height=14)
+        headings = {
+            "use": "Use",
+            "name": "Save",
+            "blocks": "Blocks",
+            "mode": "Protection",
+            "source": "From",
+        }
+        widths = {"use": 50, "name": 160, "blocks": 70, "mode": 110, "source": 340}
+        for column in columns:
+            self.tree.heading(column, text=headings[column])
+            self.tree.column(column, width=widths[column], anchor="w")
+        self.tree.pack(fill="both", expand=True, padx=14, pady=12)
+        self.tree.bind("<Button-1>", self.toggle_row)
+        self.tree.bind("<space>", self.toggle_selected)
+
+        tk.Label(body, textvariable=self.library_status, fg=AMBER, bg=PANEL, wraplength=780, justify="left").pack(anchor="w", padx=14, pady=(0, 12))
+        tk.Label(
+            body,
+            text=f"Library folder: {LIBRARY}",
+            fg=CREAM,
+            bg=PANEL,
+            wraplength=780,
+            justify="left",
+        ).pack(anchor="w", padx=14, pady=(0, 12))
+
+    def change_size(self, _event=None):
+        self.memory_size = LABEL_SIZES.get(self.size_choice.get(), 8192)
+        try:
+            save_memory_size(self.memory_size)
+        except OSError as exc:
+            messagebox.showerror("Backup RAM size", f"Could not save the memory size setting: {exc}")
+            return
+        self.set_status(f"Backup RAM size set to {self.memory_size // 1024} KB. This choice is saved for the next launch.")
+        self.update_library_status()
 
     def refresh_ports(self):
         ports = list_serial_ports()
@@ -107,12 +227,31 @@ class App(tk.Tk):
         if not path:
             return
 
+        size = self.memory_size
+
         def work(port):
-            self.after(0, lambda: self.set_status("Dumping. Leave the BRAM tool menu on screen."))
-            crc = dump_bram(port, path, remote=True, progress=lambda text: self.after(0, lambda: self.set_status(text)))
-            self.after(0, lambda: self.set_status(f"Saved {path} (CRC {crc:04X})."))
+            self.after(0, lambda: self.set_status(f"Dumping {size // 1024} KB. Leave the BRAM tool menu on screen."))
+            crc = dump_bram(
+                port,
+                path,
+                remote=True,
+                progress=lambda text: self.after(0, lambda: self.set_status(text)),
+                size=size,
+            )
+            self.after(0, lambda: self.after_backup(path, crc))
 
         self.run_job(work)
+
+    def after_backup(self, path, crc):
+        self.set_status(f"Saved {path}, {Path(path).stat().st_size} bytes (CRC {crc:04X}).")
+        try:
+            names = [save.display_name for save in list_saves(Path(path).read_bytes())]
+        except Exception as exc:
+            self.write_log(f"Could not list saves: {exc}")
+            return
+        self.write_log("Saves in this backup: " + (", ".join(names) if names else "none"))
+        if names and messagebox.askyesno("Save library", "Separate the individual saves from this backup into the save library?"):
+            self.import_path(path)
 
     def restore(self):
         path = filedialog.askopenfilename(
@@ -121,19 +260,42 @@ class App(tk.Tk):
         )
         if not path:
             return
+        size = self.memory_size
+        try:
+            file_size = Path(path).stat().st_size
+        except OSError as exc:
+            messagebox.showerror("Write backup RAM", str(exc))
+            return
+        if file_size != size:
+            messagebox.showerror(
+                "Write backup RAM",
+                f"The selected file is {file_size} bytes, and the backup RAM size setting is {size} bytes.\n\n"
+                "Choose a file that matches the setting, or change the setting to match the file and the console.",
+            )
+            return
+        warning = "This replaces the console's internal backup RAM with the selected file."
+        if size == 32768:
+            warning += (
+                "\n\nThe 32 KB setting is for an FM18W08 mod whose BIOS and address wiring expose the full 32 KB."
+            )
         if not messagebox.askyesno(
             "Write backup RAM",
-            "This replaces the console's internal backup RAM with the selected file.\n\nContinue?",
+            warning + "\n\nContinue?",
         ):
             return
+        self.write_image(path)
+
+    def write_image(self, path):
+        size = self.memory_size
 
         def work(port):
-            self.after(0, lambda: self.set_status("Writing. Leave the BRAM tool menu on screen."))
+            self.after(0, lambda: self.set_status(f"Writing {size // 1024} KB. Leave the BRAM tool menu on screen."))
             crc = restore_bram(
                 port,
                 path,
                 remote=True,
                 progress=lambda text: self.after(0, lambda: self.set_status(text)),
+                size=size,
             )
             self.after(
                 0,
@@ -143,6 +305,137 @@ class App(tk.Tk):
             )
 
         self.run_job(work)
+
+    def refresh_library(self):
+        previous = set(self.checked)
+        for item in self.tree.get_children():
+            self.tree.delete(item)
+        self.library_items = {}
+        try:
+            entries = load_library(LIBRARY)
+        except Exception as exc:
+            self.library_status.set(f"Could not read the save library: {exc}")
+            return
+        self.checked = set()
+        for path, save in entries:
+            key = str(path)
+            self.library_items[key] = save
+            if key in previous:
+                self.checked.add(key)
+            self.tree.insert(
+                "",
+                "end",
+                iid=key,
+                values=(
+                    "[x]" if key in self.checked else "[ ]",
+                    save.name.decode("ascii", "replace").rstrip(),
+                    save.blocks,
+                    "Protected" if save.ecc else "Normal",
+                    save.source,
+                ),
+            )
+        self.update_library_status()
+
+    def update_library_status(self):
+        selected = [self.library_items[key] for key in self.checked if key in self.library_items]
+        free = free_blocks_for(selected, self.memory_size)
+        if free < 0:
+            space = f"The selection is {-free} blocks over the internal backup RAM limit."
+        else:
+            space = f"{free} blocks would remain free."
+        self.library_status.set(
+            f"{len(self.library_items)} saves in the library. {len(selected)} selected for a {self.memory_size // 1024} KB RAM set. {space} Click a row to include or exclude it."
+        )
+
+    def toggle_row(self, event):
+        row = self.tree.identify_row(event.y)
+        if row:
+            self.toggle(row)
+
+    def toggle_selected(self, _event):
+        selection = self.tree.selection()
+        if selection:
+            self.toggle(selection[0])
+
+    def toggle(self, key):
+        if key in self.checked:
+            self.checked.remove(key)
+        else:
+            self.checked.add(key)
+        values = list(self.tree.item(key, "values"))
+        values[0] = "[x]" if key in self.checked else "[ ]"
+        self.tree.item(key, values=values)
+        self.update_library_status()
+
+    def import_backup(self):
+        path = filedialog.askopenfilename(
+            title="Choose a backup to separate",
+            filetypes=[("Sega CD backup RAM", "*.brm"), ("All files", "*.*")],
+        )
+        if path:
+            self.import_path(path)
+
+    def import_path(self, path):
+        try:
+            written = extract_to_library(path, LIBRARY)
+        except Exception as exc:
+            messagebox.showerror("Save library", str(exc))
+            return
+        self.refresh_library()
+        self.library_status.set(f"Separated {len(written)} saves from {Path(path).name}. " + self.library_status.get())
+
+    def selected_saves(self):
+        selected = [self.library_items[key] for key in self.tree.get_children() if key in self.checked]
+        if not selected:
+            messagebox.showinfo("Save library", "Check at least one save.")
+            return None
+        try:
+            image = build_image(selected, self.memory_size)
+        except Exception as exc:
+            messagebox.showerror("Save library", str(exc))
+            return None
+        return selected, image
+
+    def create_set(self):
+        result = self.selected_saves()
+        if not result:
+            return
+        selected, image = result
+        path = filedialog.asksaveasfilename(
+            title="Save the new RAM set",
+            defaultextension=".brm",
+            initialfile="ram-set.brm",
+            filetypes=[("Sega CD backup RAM", "*.brm"), ("All files", "*.*")],
+        )
+        if not path:
+            return
+        Path(path).write_bytes(image)
+        names = ", ".join(save.name.decode("ascii", "replace").rstrip() for save in selected)
+        self.library_status.set(f"Created {path} with: {names}")
+
+    def upload_set(self):
+        result = self.selected_saves()
+        if not result:
+            return
+        selected, image = result
+        names = ", ".join(save.name.decode("ascii", "replace").rstrip() for save in selected)
+        warning = (
+            f"This replaces the console's internal backup RAM with a {len(image) // 1024} KB image containing the selected saves:\n\n"
+            + names
+            + "\n\nSaves that are only on the console and are not in this selection will no longer be on the console. "
+            "Keep them in the library or in a backup first."
+        )
+        if len(image) == 32768:
+            warning += "\n\nThe 32 KB setting is for an FM18W08 mod whose BIOS and address wiring expose the full 32 KB."
+        if not messagebox.askyesno(
+            "Upload selected set",
+            warning + "\n\nContinue?",
+        ):
+            return
+        handle = tempfile.NamedTemporaryFile(prefix="ram-set-", suffix=".brm", delete=False)
+        handle.write(image)
+        handle.close()
+        self.write_image(handle.name)
 
 
 if __name__ == "__main__":

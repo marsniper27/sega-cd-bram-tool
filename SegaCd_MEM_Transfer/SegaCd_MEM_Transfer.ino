@@ -4,7 +4,8 @@
 // D7     = Port 2 pin 7 (TH, driven by the console)
 //
 // USB serial, 115200 baud:
-//  - At boot the bridge prints SCD-BRIDGE v2
+//  - At boot the bridge prints SCD-BRIDGE v3
+//      D2 ask the console to dump 32 KB, C2 ask the console to receive a 32 KB restore
 //  - PC command frame: A5 43 4D <cmd> <cmd xor FF>
 //      01 ping, reply K
 //      D1 ask the console to dump, reply K when the console accepted it, E on timeout
@@ -21,6 +22,8 @@ const uint8_t pinTH = 7;
 const uint8_t CMD_PING = 0x01;
 const uint8_t CMD_DUMP = 0xD1;
 const uint8_t CMD_RESTORE = 0xC1;
+const uint8_t CMD_DUMP_32K = 0xD2;
+const uint8_t CMD_RESTORE_32K = 0xC2;
 
 void setBusInput() {
   for (uint8_t i = 0; i < 4; i++) pinMode(dataPins[i], INPUT_PULLUP);
@@ -90,7 +93,7 @@ void setup() {
   pinMode(pinTH, INPUT_PULLUP);
   pinMode(pinTL, OUTPUT);
   digitalWrite(pinTL, HIGH);
-  Serial.print(F("SCD-BRIDGE v2\n"));
+  Serial.print(F("SCD-BRIDGE v3\n"));
 }
 
 void loop() {
@@ -118,7 +121,7 @@ void loop() {
         Serial.write('K');
         return;
       }
-      if (cmd == CMD_DUMP || cmd == CMD_RESTORE) {
+      if (cmd == CMD_DUMP || cmd == CMD_RESTORE || cmd == CMD_DUMP_32K || cmd == CMD_RESTORE_32K) {
         Serial.write(sendByte(cmd, 4000) ? 'K' : 'E');
         return;
       }

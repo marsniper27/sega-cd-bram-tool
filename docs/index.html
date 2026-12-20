@@ -181,7 +181,7 @@
     </div>
 
     <h2 style="margin-top:2rem">Flash the Nano</h2>
-    <p>The bridge speaks at 115200 baud and prints <code>SCD-BRIDGE v2</code> when it starts. Many Nano clones need the old bootloader. If an upload fails, try that processor option before changing the wiring.</p>
+    <p>The bridge speaks at 115200 baud and prints <code>SCD-BRIDGE v3</code> when it starts. Many Nano clones need the old bootloader. If an upload fails, try that processor option before changing the wiring. Version 3 adds the commands for 32 KB transfers, so flash this version before using the 32 KB setting.</p>
     <div class="card">
       <h3>Arduino IDE</h3>
       <ol>
@@ -232,7 +232,7 @@
         <div>
           <span class="num">Step 4</span>
           <h3>Back up the console</h3>
-          <p>Press Back up console and choose where to save the 8192-byte file. The PC asks the console to dump, and the screen turns amber while it sends. START still works if you want to start the dump yourself.</p>
+          <p>Press Back up console and choose where to save the file. The PC asks the console to dump, and the screen turns amber while it sends. The file is 8192 bytes for standard backup RAM, or 32768 bytes when the 32 KB setting is selected. START still works if you want to start an 8 KB dump yourself.</p>
         </div>
       </article>
       <article class="step">
@@ -252,6 +252,19 @@
         </div>
       </article>
     </div>
+
+    <h2 style="margin-top:2rem">32 KB FRAM mod</h2>
+    <p>The Transfer tab has a <strong>Backup RAM size</strong> setting with two choices: <strong>8 KB, standard internal backup RAM</strong>, and <strong>32 KB, FM18W08 FRAM with 32 KB BIOS</strong>. The app saves this choice in <code>settings.json</code> beside the program and uses it again the next time it opens.</p>
+    <p>Choose 32 KB for an FM18W08 256 kbit FRAM mod that uses the modified BIOS for access to the full 32 KB without bank switching, with the extra address lines connected. If the memory still mirrors the first 8 KB, a 32 KB write can overwrite the original saves. Keep the size setting matched to the console, and write a file whose length matches that setting.</p>
+    <p>On the disc menu, START dumps 8 KB and C restores 8 KB. A dumps 32 KB and B restores 32 KB. The PC app sends the command that matches the selected size. Burn the updated disc and flash the updated Nano firmware before using 32 KB transfers. The Save library creates its RAM set at the selected size. An empty 32 KB image has 509 free blocks.</p>
+    <p>On the command line, add <code>--size 32</code>:</p>
+    <pre><code>python scd_bram.py dump COM12 backup-32k.brm --size 32
+python scd_bram.py restore COM12 backup-32k.brm --size 32</code></pre>
+
+    <h2 style="margin-top:2rem">Separate and swap individual saves</h2>
+    <p>Open the Save library tab in the PC app. Choose Import saves from backup to split a backup into one file per game save. Those files stay in the <code>save_library</code> folder next to the app, so the PC can keep more saves than the console can hold at once.</p>
+    <p>Click the saves you want on the console. Create RAM set writes those saves to a new backup file at the selected backup RAM size, 8192 or 32768 bytes. Saves imported from an 8 KB backup can be placed into a 32 KB set. Upload selected set writes that selection to the console and replaces the console's current internal backup RAM. Back up the console before uploading a new set if it contains saves you have not imported yet.</p>
+    <p>Only one version of a save name can be in a set. If the selected saves need more room than internal backup RAM has, the app reports how many blocks are missing and leaves the console unchanged.</p>
 
     <h2 style="margin-top:2rem">Result screens</h2>
     <div class="grid">

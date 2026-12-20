@@ -52,23 +52,35 @@ poll_loop:
     beq.s  do_dump
     cmp.b  #0x02, d0
     beq.s  do_restore
+    cmp.b  #0x03, d0
+    beq.s  do_dump_32k
+    cmp.b  #0x04, d0
+    beq.s  do_restore_32k
     bra.s  poll_loop
 
 do_dump:
+    move.w #8192-1, d1
+    bra.s  dump_copy
+do_dump_32k:
+    move.w #32768-1, d1
+dump_copy:
     bsr.w  wram_acquire
     lea    0x00FE0001, a0         | Internal BRAM (odd bytes)
     lea    0x00081000, a1         | Word RAM + 0x1000 (Main CPU $201000)
-    move.w #8192-1, d1
 1:  move.b (a0), (a1)+
     addq.l #2, a0
     dbra   d1, 1b
     bra.s  cmd_done
 
 do_restore:
+    move.w #8192-1, d1
+    bra.s  restore_copy
+do_restore_32k:
+    move.w #32768-1, d1
+restore_copy:
     bsr.w  wram_acquire
     lea    0x00081000, a0         | Word RAM + 0x1000 (Main CPU $201000)
     lea    0x00FE0001, a1         | Internal BRAM (odd bytes)
-    move.w #8192-1, d1
 1:  move.b (a0)+, (a1)
     addq.l #2, a1
     dbra   d1, 1b

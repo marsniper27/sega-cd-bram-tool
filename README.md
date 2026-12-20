@@ -35,6 +35,27 @@ arduino-cli compile --fqbn arduino:avr:nano:cpu=atmega328old SegaCd_MEM_Transfer
 arduino-cli upload -p COM12 --fqbn arduino:avr:nano:cpu=atmega328old SegaCd_MEM_Transfer
 ```
 
+## 32 KB FRAM
+
+The Transfer tab has a **Backup RAM size** setting: **8 KB, standard internal backup RAM**, or **32 KB, FM18W08 FRAM with 32 KB BIOS**. The choice is saved in `settings.json` and is used again the next time the app opens. The Save library builds its RAM set for the same size.
+
+Choose 32 KB only when the FM18W08 mod and the modified BIOS expose the full 32 KB without bank switching. A 32 KB write on memory that still mirrors the first 8 KB can overwrite the original saves. The file written to the console must match the selected size.
+
+On the disc menu, START dumps 8 KB and C restores 8 KB. A dumps 32 KB and B restores 32 KB. The PC app sends the command for the selected size. This needs the updated disc and the updated Nano firmware, which announces `SCD-BRIDGE v3`.
+
+Command line:
+
+```bat
+python scd_bram.py dump COM12 backup-32k.brm --size 32
+python scd_bram.py restore COM12 backup-32k.brm --size 32
+```
+
+Without `--size`, the command line uses the size saved by the PC app.
+
+## Individual saves
+
+The Save library tab in `bram_app.py` can separate a backup into individual game saves and build a new backup RAM image from the saves you select. Extracted saves are stored in `save_library`, which is not committed.
+
 ## Use the PC app
 
 ```bat
@@ -51,4 +72,4 @@ python scd_bram.py restore COM12 backup.brm
 
 Add `--manual` if you want to press START or C on the console instead of letting the PC send the command.
 
-A restore writes backup RAM only after the full 8192-byte image and its CRC-16 check out. Green `DONE` means the console wrote the image and read it back. Red means backup RAM was not written.
+A restore writes backup RAM only after the full image and its CRC-16 check out. Green `DONE` means the console wrote the image and read it back. Red means backup RAM was not written.

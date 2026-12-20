@@ -76,6 +76,11 @@ clr_vram:
     moveq  #10, d1
     bsr.w  print_str
 
+    lea    str_pc(pc), a0
+    moveq  #4, d0
+    moveq  #11, d1
+    bsr.w  print_str
+
 | Init Controller Ports
     move.b #0x40, 0x00A10009
     move.b #0x40, 0x00A10003
@@ -92,23 +97,53 @@ wait_release:
 main_loop:
     bsr.w  read_pad1
     btst   #13, d0                | START (TH=0, bit 5 -> bit 13) = Dump 8KB BRAM
-    beq.w  start_dump
+    beq.w  start_dump_8k
     btst   #5, d0                 | C     (TH=1, bit 5)          = Restore 8KB BRAM
-    beq.w  start_restore
+    beq.w  start_restore_8k
+    btst   #12, d0                | A = Dump 32KB FRAM
+    beq.w  start_dump_32k
+    btst   #4, d0                 | B = Restore 32KB FRAM
+    beq.w  start_restore_32k
     btst   #4, 0x00A10005         | Port 2 TL low: Nano is offering a PC command
     bne.s  main_loop
     bsr.w  recv_byte
-    cmp.b  #0xD1, d3              | PC asked for a dump
-    beq.w  start_dump
-    cmp.b  #0xC1, d3              | PC asked for a restore
-    beq.w  start_restore
+    cmp.b  #0xD1, d3              | PC asked for an 8 KB dump
+    beq.w  start_dump_8k
+    cmp.b  #0xC1, d3              | PC asked for an 8 KB restore
+    beq.w  start_restore_8k
+    cmp.b  #0xD2, d3              | PC asked for a 32 KB dump
+    beq.w  start_dump_32k
+    cmp.b  #0xC2, d3              | PC asked for a 32 KB restore
+    beq.w  start_restore_32k
     bra.s  main_loop
 
 | Both directions carry the same stream (scd_bram.py uses the same constants):
-|   4-byte sync header, 8192 BRAM bytes, CRC-16/CCITT of those bytes (high byte first)
+|   4-byte sync header, 8192 or 32768 BRAM bytes, CRC-16/CCITT of those bytes (high byte first)
     .equ   SYNC_MAGIC, 0xA5534344 | $A5 'S' 'C' 'D'
 
-| --- DUMP 8,192 BYTES TO ARDUINO NANO ---
+start_dump_8k:
+    lea    bram_size(pc), a0
+    move.w #8192, (a0)
+    lea    sub_dump_cmd(pc), a0
+    move.b #1, (a0)
+    lea    str_total_8k(pc), a0
+    bsr.w  set_total
+    lea    str_done_8k(pc), a0
+    bsr.w  set_done
+    bra.w  start_dump
+
+start_dump_32k:
+    lea    bram_size(pc), a0
+    move.w #32768, (a0)
+    lea    sub_dump_cmd(pc), a0
+    move.b #3, (a0)
+    lea    str_total_32k(pc), a0
+    bsr.w  set_total
+    lea    str_done_32k(pc), a0
+    bsr.w  set_done
+    bra.w  start_dump
+
+| --- DUMP BRAM TO ARDUINO NANO ---
 start_dump:
     bsr.w  begin_op
 
@@ -117,7 +152,8 @@ start_dump:
     moveq  #12, d1
     bsr.w  print_str
 
-    moveq  #0x01, d0              | Cmd 1: Read BRAM -> Word RAM ($201000)
+    moveq  #0, d0
+    move.b sub_dump_cmd(pc), d0   | Cmd 1: 8 KB, cmd 3: 32 KB. Read BRAM -> Word RAM ($201000)
     bsr.w  sub_command
     bsr.w  crc16_bram
     move.w d0, d7                 | d7 = CRC-16 of the BRAM image
@@ -159,10 +195,10 @@ skip_disp_dump:
     bsr.w  send_byte
 
     addq.w #1, d6
-    cmp.w  #8192, d6
+    cmp.w  bram_size(pc), d6
     blt.s  dump_loop
 
-    move.w #8192, d0
+    move.w bram_size(pc), d0
     moveq  #15, d1
     moveq  #12, d2
     bsr.w  print_hex16
@@ -201,7 +237,32 @@ send_nibble:
     beq.s  2b
     rts
 
-| --- RESTORE 8,192 BYTES FROM ARDUINO NANO ---
+start_restore_8k:
+    lea    bram_size(pc), a0
+    move.w #8192, (a0)
+    lea    sub_restore_cmd(pc), a0
+    move.b #2, (a0)
+    lea    sub_dump_cmd(pc), a0
+    move.b #1, (a0)
+    lea    str_total_8k(pc), a0
+    bsr.w  set_total
+    lea    str_done_8k(pc), a0
+    bsr.w  set_done
+    bra.w  start_restore
+
+start_restore_32k:
+    lea    bram_size(pc), a0
+    move.w #32768, (a0)
+    lea    sub_restore_cmd(pc), a0
+    move.b #4, (a0)
+    lea    sub_dump_cmd(pc), a0
+    move.b #3, (a0)
+    lea    str_total_32k(pc), a0
+    bsr.w  set_total
+    lea    str_done_32k(pc), a0
+    bsr.w  set_done
+
+| --- RESTORE BRAM FROM ARDUINO NANO ---
 | BRAM is only written when the received CRC matches, and is read back afterwards to confirm.
 start_restore:
     bsr.w  begin_op
@@ -238,7 +299,7 @@ skip_disp_recv:
     move.b d3, (a0)+
 
     addq.w #1, d6
-    cmp.w  #8192, d6
+    cmp.w  bram_size(pc), d6
     blt.s  recv_loop
 
     moveq  #0, d7
@@ -258,10 +319,12 @@ skip_disp_recv:
     moveq  #12, d1
     bsr.w  print_str
 
-    moveq  #0x02, d0              | Cmd 2: Write Word RAM ($201000) -> BRAM
+    moveq  #0, d0
+    move.b sub_restore_cmd(pc), d0 | Cmd 2: 8 KB, cmd 4: 32 KB. Write Word RAM -> BRAM
     bsr.w  sub_command
 
-    moveq  #0x01, d0              | Cmd 1: read BRAM back and check it took the data
+    moveq  #0, d0
+    move.b sub_dump_cmd(pc), d0   | Read BRAM back and check it took the data
     bsr.w  sub_command
     bsr.w  crc16_bram
     lea    str_verify(pc), a0
@@ -326,11 +389,29 @@ sub_command:
     beq.s  4b
     rts
 
-| CRC-16/CCITT (poly $1021, init $FFFF) of the 8192 bytes at $201000 -> d0.w
+| Copy 4 characters from a0 into the total field of both progress strings.
+set_total:
+    lea    str_sending+20(pc), a1
+    lea    str_recving+20(pc), a2
+    moveq  #3, d0
+1:  move.b (a0), (a1)+
+    move.b (a0)+, (a2)+
+    dbra   d0, 1b
+    rts
+
+set_done:
+    lea    str_done(pc), a1
+    moveq  #26, d0
+1:  move.b (a0)+, (a1)+
+    dbra   d0, 1b
+    rts
+
+| CRC-16/CCITT (poly $1021, init $FFFF) of the BRAM image at $201000 -> d0.w
 | (clobbers d1-d3/a0; same result as Python's binascii.crc_hqx(data, 0xFFFF))
 crc16_bram:
     lea    0x00201000, a0
-    move.w #8192-1, d1
+    move.w bram_size(pc), d1
+    subq.w #1, d1
     moveq  #-1, d0
 1:  moveq  #0, d2
     move.b (a0)+, d2
@@ -431,15 +512,25 @@ load_font:
     dbra   d0, 1b
     rts
 
-str_title:   .asciz "SEGA CD BRAM TOOL V1.1"
+    .align 2
+bram_size:       .word 8192
+sub_dump_cmd:    .byte 1
+sub_restore_cmd: .byte 2
+
+str_title:   .asciz "SEGA CD BRAM TOOL V1.2"
 str_wait:    .asciz "WAITING FOR SUB-CPU...    "
-str_ready:   .asciz "START = DUMP   C = RESTORE"
-str_remote:  .asciz "OR USE THE PC APP"
+str_ready:   .asciz "START/C = 8KB DUMP/RESTORE"
+str_remote:  .asciz "A/B = 32KB DUMP/RESTORE   "
+str_pc:      .asciz "OR USE THE PC APP"
 str_reading: .asciz "READING BRAM...           "
 str_sending: .asciz "SENDING: 0x0000 / 0x2000  "
 str_recving: .asciz "RECVING: 0x0000 / 0x2000  "
 str_writing: .asciz "WRITING BRAM...           "
 str_done:    .asciz "DONE! 8192 BYTES OK!      "
+str_done_8k: .asciz "DONE! 8192 BYTES OK!      "
+str_done_32k:.asciz "DONE! 32768 BYTES OK!     "
+str_total_8k: .ascii "2000"
+str_total_32k:.ascii "8000"
 str_crcerr:  .asciz "CRC ERROR! BRAM NOT WRITTEN"
 str_verify:  .asciz "VERIFY FAILED! CHECK BRAM"
 str_blank:   .asciz "                              "

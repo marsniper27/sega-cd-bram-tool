@@ -1,11 +1,16 @@
 """PC side of the Sega CD BRAM bridge protocol."""
 import binascii
+import json
 import time
+from pathlib import Path
 
 import serial
 from serial.tools import list_ports
 
 BRAM_SIZE = 8192
+BRAM_SIZE_32K = 32768
+SUPPORTED_SIZES = (BRAM_SIZE, BRAM_SIZE_32K)
+SETTINGS_PATH = Path(__file__).resolve().parent / "settings.json"
 BAUD_RATE = 115200
 SYNC_MAGIC = b"\xA5SCD"
 BANNER_PREFIX = b"SCD-BRIDGE"
@@ -18,6 +23,29 @@ STALL_TIMEOUT = 10
 CMD_PING = 0x01
 CMD_DUMP = 0xD1
 CMD_RESTORE = 0xC1
+CMD_DUMP_32K = 0xD2
+CMD_RESTORE_32K = 0xC2
+
+
+def load_memory_size():
+    try:
+        data = json.loads(SETTINGS_PATH.read_text(encoding="utf-8"))
+        size = int(data.get("memory_size", BRAM_SIZE))
+    except (OSError, ValueError, TypeError, json.JSONDecodeError):
+        return BRAM_SIZE
+    return size if size in SUPPORTED_SIZES else BRAM_SIZE
+
+
+def save_memory_size(size):
+    if size not in SUPPORTED_SIZES:
+        raise ValueError("Backup RAM size must be 8192 or 32768 bytes.")
+    SETTINGS_PATH.write_text(json.dumps({"memory_size": size}, indent=2) + "\n", encoding="utf-8")
+
+
+def check_size(size):
+    if size not in SUPPORTED_SIZES:
+        raise ValueError("Backup RAM size must be 8192 or 32768 bytes.")
+    return size
 
 
 def crc16(data):
@@ -85,18 +113,20 @@ def wait_for_sync(ser, timeout):
     return True
 
 
-def dump_bram(port, filename, remote=True, progress=None):
+def dump_bram(port, filename, remote=True, progress=None, size=BRAM_SIZE):
+    size = check_size(size)
+    command = CMD_DUMP_32K if size == BRAM_SIZE_32K else CMD_DUMP
     with open_bridge(port) as ser:
         if remote:
-            send_command(ser, CMD_DUMP)
+            send_command(ser, command)
         if progress:
             progress("Waiting for the console dump...")
         if not wait_for_sync(ser, START_WAIT):
             raise RuntimeError("No dump arrived. Nothing was saved.")
-        body = read_exact(ser, BRAM_SIZE + 2, STALL_TIMEOUT)
-    if len(body) != BRAM_SIZE + 2:
-        raise RuntimeError(f"Dump stalled after {len(body)} of {BRAM_SIZE + 2} bytes. Nothing was saved.")
-    data, sent_crc = body[:BRAM_SIZE], int.from_bytes(body[BRAM_SIZE:], "big")
+        body = read_exact(ser, size + 2, STALL_TIMEOUT)
+    if len(body) != size + 2:
+        raise RuntimeError(f"Dump stalled after {len(body)} of {size + 2} bytes. Nothing was saved.")
+    data, sent_crc = body[:size], int.from_bytes(body[size:], "big")
     if crc16(data) != sent_crc:
         raise RuntimeError(
             f"CRC mismatch (console {sent_crc:04X}, received {crc16(data):04X}). Nothing was saved."
@@ -106,15 +136,20 @@ def dump_bram(port, filename, remote=True, progress=None):
     return sent_crc
 
 
-def restore_bram(port, filename, remote=True, progress=None):
+def restore_bram(port, filename, remote=True, progress=None, size=BRAM_SIZE):
+    size = check_size(size)
     with open(filename, "rb") as handle:
         data = handle.read()
-    if len(data) != BRAM_SIZE:
-        raise RuntimeError(f"{filename} is {len(data)} bytes; expected {BRAM_SIZE}.")
+    if len(data) != size:
+        raise RuntimeError(
+            f"{filename} is {len(data)} bytes; the selected backup RAM size is {size} bytes. "
+            "Choose a file that matches the memory size setting."
+        )
+    command = CMD_RESTORE_32K if size == BRAM_SIZE_32K else CMD_RESTORE
     frame = SYNC_MAGIC + data + crc16(data).to_bytes(2, "big")
     with open_bridge(port) as ser:
         if remote:
-            send_command(ser, CMD_RESTORE)
+            send_command(ser, command)
         if progress:
             progress("Sending the save image...")
         for pos in range(0, len(frame), CHUNK):
