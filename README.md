@@ -4,7 +4,7 @@ Back up and restore the Sega CD internal backup RAM before a battery or FRAM mod
 
 The console runs a small disc program. An Arduino Nano bridges controller port 2 to USB serial. A PC app can start a dump or a restore while the tool menu is on screen. START and C on the controller still work if you want to trigger the transfer yourself.
 
-This project was created with help from AI. The hardware dump and restore path was tested on a real Sega CD. The PC-command path in this version still needs a disc burn and a console test.
+This project was created with help from AI. The standard 8 KB read and write are fully tested and working on a Sega CD with its stock backup RAM, using the current disc and PC app. The 32 KB FRAM version has not been tested on a modded console yet.
 
 Guide: https://marsniper27.github.io/sega-cd-bram-tool/
 
