@@ -41,6 +41,8 @@ The Transfer tab has a **Backup RAM size** setting: **8 KB, standard internal ba
 
 Choose 32 KB only when the FM18W08 mod and the modified BIOS expose the full 32 KB without bank switching. A 32 KB write on memory that still mirrors the first 8 KB can overwrite the original saves. The file written to the console must match the selected size.
 
+With a 32 KB FRAM that uses physical bank switches, use the standard 8 KB setting. Set the bank switches to the bank you want to back up or write, then run the transfer. Each transfer covers the 8 KB bank selected by the switches. To save every bank, repeat the backup for each switch position and keep a separate file for each bank.
+
 On the disc menu, START dumps 8 KB and C restores 8 KB. A dumps 32 KB and B restores 32 KB. The PC app sends the command for the selected size. This needs the updated disc and the updated Nano firmware, which announces `SCD-BRIDGE v3`.
 
 Command line:
@@ -55,6 +57,8 @@ Without `--size`, the command line uses the size saved by the PC app.
 ## Individual saves
 
 The Save library tab in `bram_app.py` can separate a backup into individual game saves and build a new backup RAM image from the saves you select. Extracted saves are stored in `save_library`, which is not committed.
+
+The first copy of a save is stored as `NAME.scdsave`. If that save name is already in the library and the imported copy is different, the app asks whether to replace the selected existing version or save a new version. New versions are named `NAME__v002.scdsave`, `NAME__v003.scdsave`, and so on. That suffix stays in the library filename. A rebuilt RAM set uses the original save name stored inside the file. An imported copy that matches a stored copy is left unchanged.
 
 ## Use the PC app
 

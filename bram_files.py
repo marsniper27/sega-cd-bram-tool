@@ -1,5 +1,4 @@
 """Read, separate, and rebuild the individual saves inside Sega CD backup RAM."""
-import hashlib
 import json
 import struct
 from dataclasses import dataclass
@@ -297,28 +296,101 @@ def safe_name(name):
     return cleaned or "SAVE"
 
 
-def extract_to_library(image_path, library_dir):
+def library_versions(library_dir, name):
+    """Library files whose stored Sega CD save name matches name."""
+    return [(path, save) for path, save in load_library(library_dir) if save.name == name]
+
+
+def version_path(library_dir, save, as_version=False):
+    """Choose a readable filename for a new version of a save.
+
+    The first copy is NAME.scdsave. Later versions are NAME__v002.scdsave,
+    NAME__v003.scdsave, and so on. The version suffix is only part of the
+    library filename. The save name written back into backup RAM comes from
+    the name stored inside the file.
+    """
+    library_dir = Path(library_dir)
+    base = safe_name(save.name)
+    candidate = library_dir / f"{base}{SAVE_EXT}"
+    if not as_version and not candidate.exists():
+        return candidate
+    number = 2
+    while True:
+        candidate = library_dir / f"{base}__v{number:03d}{SAVE_EXT}"
+        if not candidate.exists():
+            return candidate
+        number += 1
+
+
+def write_library_save(path, save, source):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(pack_save(save))
+    meta = {
+        "save": save.name.decode("ascii", "replace"),
+        "source": source,
+        "blocks": save.blocks,
+        "protected": bool(save.ecc),
+    }
+    path.with_suffix(".json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    return path
+
+
+def extract_to_library(image_path, library_dir, decide=None):
+    """Separate the saves in a backup into the library.
+
+    A save whose name is not in the library is written as NAME.scdsave.
+    If that content is already stored, the existing file is kept.
+    If the same save name exists with different content, decide() chooses
+    what to do. It receives the incoming save, the existing versions, and
+    the source backup name, and returns one of:
+      ("replace", path)  overwrite that existing library file
+      ("new", None)      keep the existing files and add NAME__vNNN.scdsave
+      ("skip", None)     leave the library unchanged for this save
+      ("cancel", None)   stop importing the remaining saves
+    If decide is omitted, a different version is saved as a new version.
+    """
     image_path = Path(image_path)
     library_dir = Path(library_dir)
     library_dir.mkdir(parents=True, exist_ok=True)
     saves = list_saves(image_path.read_bytes())
-    written = []
+    result = {"added": [], "replaced": [], "versions": [], "unchanged": [], "skipped": [], "cancelled": False}
     for save in saves:
         blob = pack_save(save)
-        digest = hashlib.sha1(blob).hexdigest()[:8]
-        filename = f"{safe_name(save.name)}__{digest}{SAVE_EXT}"
-        path = library_dir / filename
-        if not path.exists():
-            path.write_bytes(blob)
-            meta = {
-                "save": save.name.decode("ascii", "replace"),
-                "source": image_path.name,
-                "blocks": save.blocks,
-                "protected": bool(save.ecc),
-            }
-            path.with_suffix(".json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
-        written.append(path)
-    return written
+        existing = library_versions(library_dir, save.name)
+        if any(path.read_bytes() == blob for path, _stored in existing):
+            result["unchanged"].append(save.display_name)
+            continue
+        if not existing:
+            path = write_library_save(version_path(library_dir, save), save, image_path.name)
+            result["added"].append(path)
+            continue
+
+        if decide is None:
+            choice, target = "new", None
+        else:
+            choice, target = decide(save, existing, image_path.name)
+
+        if choice == "cancel":
+            result["cancelled"] = True
+            break
+        if choice == "skip":
+            result["skipped"].append(save.display_name)
+            continue
+        if choice == "replace":
+            allowed = {path.resolve() for path, _stored in existing}
+            target = Path(target)
+            if target.resolve() not in allowed:
+                raise ValueError(f"Cannot replace {target.name}; it is not an existing version of {save.display_name}.")
+            write_library_save(target, save, image_path.name)
+            result["replaced"].append(target)
+            continue
+        if choice == "new":
+            path = write_library_save(version_path(library_dir, save, as_version=True), save, image_path.name)
+            result["versions"].append(path)
+            continue
+        raise ValueError(f"Unknown choice for {save.display_name}: {choice}")
+    return result
 
 
 def load_library(library_dir):

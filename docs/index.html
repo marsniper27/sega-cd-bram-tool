@@ -86,6 +86,8 @@
     .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
     .steps { display: grid; gap: 16px; }
     .step { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 16px; align-items: center; }
+    .feature-step { grid-template-columns: 1fr; }
+    .feature-step img { width: 100%; max-width: 760px; margin: 0 auto; }
     .num {
       display: inline-block;
       background: var(--navy);
@@ -100,6 +102,53 @@
     .donate { margin-top: 28px; background: #10243a; color: #f7f3ea; border-color: #10243a; }
     .donate a { color: #e0a23a; }
     footer { margin-top: 2rem; color: #5c564c; }
+    html { scroll-behavior: smooth; }
+    section, h2[id], #donate { scroll-margin-top: 120px; }
+    .site-nav {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: #10243a;
+      border-top: 1px solid #2b4a68;
+      border-bottom: 3px solid #e0a23a;
+      box-shadow: 0 6px 16px rgba(16, 36, 58, 0.18);
+    }
+    .site-nav .wrap {
+      max-width: 1180px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 2px 2px;
+      padding: 8px 12px;
+    }
+    .site-nav .nav-label {
+      color: #e0a23a;
+      font: 700 0.75rem/1 "Trebuchet MS", "Segoe UI", sans-serif;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-right: 8px;
+    }
+    .site-nav a {
+      color: #f7f3ea;
+      text-decoration: none;
+      font: 700 0.88rem/1 "Trebuchet MS", "Segoe UI", sans-serif;
+      padding: 8px 8px;
+      border-radius: 999px;
+    }
+    .site-nav a:hover, .site-nav a:focus { background: #234868; color: #e0a23a; }
+    figure { margin: 0; }
+    figcaption { margin-top: 8px; color: #3d4650; }
+    .ui-shot {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #10243a;
+    }
+    .feature-shots { display: grid; grid-template-columns: 1fr; gap: 16px; margin: 16px 0; }
+    .feature-shots img { width: 100%; max-width: 760px; margin: 0 auto; }
+    @media (max-width: 800px) {
+      section, h2[id], #donate { scroll-margin-top: 150px; }
+    }
     @media (max-width: 800px) {
       .hero, .grid, .step { grid-template-columns: 1fr; }
       h1 { font-size: 2.3rem; }
@@ -118,9 +167,24 @@
           <a class="button ghost" href="#donate">Donate</a>
         </div>
       </div>
-      <img class="shot" src="img/screen-menu.png" alt="Emulator screenshot of the BRAM Tool menu">
+      <img class="shot" src="img/screen-menu.png" alt="BRAM Tool version 1.2 menu with 8 KB and 32 KB controls">
     </div>
   </header>
+
+  <nav class="site-nav" aria-label="Guide sections">
+    <div class="wrap">
+      <span class="nav-label">Jump to</span>
+      <a href="#requirements">What you need</a>
+      <a href="#wiring">Wiring</a>
+      <a href="#disc">Build the disc</a>
+      <a href="#nano">Flash the Nano</a>
+      <a href="#transfer">Back up or restore</a>
+      <a href="#fram">32 KB FRAM</a>
+      <a href="#saves">Individual saves</a>
+      <a href="#results">Result screens</a>
+      <a href="#donate">Donate</a>
+    </div>
+  </nav>
 
   <main>
     <div class="note">
@@ -128,7 +192,7 @@
       The disc program, Nano bridge, PC app, and this guide were built with AI assistance, then checked against the console transfer protocol. The earlier dump and restore path was tested on hardware. The PC-command version still needs a burned disc and a console test.
     </div>
 
-    <section class="card">
+    <section class="card" id="requirements">
       <h2>What you need</h2>
       <ul>
         <li>A US Sega CD and a controller in port 1.</li>
@@ -140,7 +204,7 @@
       </ul>
     </section>
 
-    <h2 style="margin-top:2rem">Wiring</h2>
+    <h2 id="wiring" style="margin-top:2rem">Wiring</h2>
     <p>Match the Nano pins to controller port 2. Connect ground, and leave the port's 5 volt pin unused.</p>
     <p>One easy cable is a spare controller. Solder the controller wires to the Nano, and disconnect the controller board's 5 volt pad so the console cannot power the controller chip. If that chip boots, it drives the same wires the Nano needs. On the board in this photo, that 5 volt connection was lifted at the pad marked for pin 4. Other boards may label the 5 volt pad differently, so follow the VCC or 5V marking on your board.</p>
     <img src="img/controller-cable.jpg" alt="Controller circuit board wired to a Nano, with the controller chip left unpowered" style="max-width:520px;margin:12px 0;border-radius:12px">
@@ -159,7 +223,7 @@
       </tbody>
     </table>
 
-    <h2 style="margin-top:2rem">Build and burn the disc</h2>
+    <h2 id="disc" style="margin-top:2rem">Build and burn the disc</h2>
     <p>The repository does not include a bootable image. A Sega CD disc must begin with the security block from a real US disc. It does include the assembled tool programs, <code>ip.bin</code> and <code>sp.bin</code>, so a normal build only needs Python 3 and your own game track.</p>
     <ol>
       <li>Install <a href="https://www.python.org/downloads/">Python 3</a>. During setup, enable the option that adds Python to PATH.</li>
@@ -180,7 +244,7 @@
       <p>This build targets a US BIOS.</p>
     </div>
 
-    <h2 style="margin-top:2rem">Flash the Nano</h2>
+    <h2 id="nano" style="margin-top:2rem">Flash the Nano</h2>
     <p>The bridge speaks at 115200 baud and prints <code>SCD-BRIDGE v3</code> when it starts. Many Nano clones need the old bootloader. If an upload fails, try that processor option before changing the wiring. Version 3 adds the commands for 32 KB transfers, so flash this version before using the 32 KB setting.</p>
     <div class="card">
       <h3>Arduino IDE</h3>
@@ -201,10 +265,10 @@
       </ol>
     </div>
 
-    <h2 style="margin-top:2rem">Back up or restore</h2>
+    <h2 id="transfer" style="margin-top:2rem">Back up or restore</h2>
     <div class="steps">
       <article class="step">
-        <img class="shot" src="img/screen-menu.png" alt="Emulator screenshot of the ready menu">
+        <img class="shot" src="img/screen-menu.png" alt="Version 1.2 ready menu with 8 KB and 32 KB controls">
         <div>
           <span class="num">Step 1</span>
           <h3>Boot the disc</h3>
@@ -253,20 +317,103 @@
       </article>
     </div>
 
-    <h2 style="margin-top:2rem">32 KB FRAM mod</h2>
-    <p>The Transfer tab has a <strong>Backup RAM size</strong> setting with two choices: <strong>8 KB, standard internal backup RAM</strong>, and <strong>32 KB, FM18W08 FRAM with 32 KB BIOS</strong>. The app saves this choice in <code>settings.json</code> beside the program and uses it again the next time it opens.</p>
-    <p>Choose 32 KB for an FM18W08 256 kbit FRAM mod that uses the modified BIOS for access to the full 32 KB without bank switching, with the extra address lines connected. If the memory still mirrors the first 8 KB, a 32 KB write can overwrite the original saves. Keep the size setting matched to the console, and write a file whose length matches that setting.</p>
-    <p>On the disc menu, START dumps 8 KB and C restores 8 KB. A dumps 32 KB and B restores 32 KB. The PC app sends the command that matches the selected size. Burn the updated disc and flash the updated Nano firmware before using 32 KB transfers. The Save library creates its RAM set at the selected size. An empty 32 KB image has 509 free blocks.</p>
-    <p>On the command line, add <code>--size 32</code>:</p>
+    <h2 id="fram" style="margin-top:2rem">32 KB FRAM mod</h2>
+    <p>Consoles fitted with an FM18W08 256 kbit FRAM chip, and the modified BIOS that reaches the full 32 KB without bank switching, can back up and restore all 32768 bytes. The Transfer tab has a <strong>Backup RAM size</strong> setting for this.</p>
+    <p>The setting has two choices:</p>
+    <ul>
+      <li><strong>8 KB, standard internal backup RAM</strong>, which saves an 8192-byte file. This is the default.</li>
+      <li><strong>32 KB, FM18W08 FRAM with 32 KB BIOS</strong>, which saves a 32768-byte file.</li>
+    </ul>
+    <p>The app saves the choice in <code>settings.json</code> beside the program and selects it again the next time the app opens.</p>
+
+    <div class="feature-shots">
+      <figure>
+        <img class="ui-shot" src="img/ui-size-8kb.png" alt="Transfer tab with Backup RAM size set to 8 KB, standard internal backup RAM">
+        <figcaption>Standard consoles use the 8 KB setting.</figcaption>
+      </figure>
+      <figure>
+        <img class="ui-shot" src="img/ui-size-32kb.png" alt="Transfer tab with Backup RAM size set to 32 KB, FM18W08 FRAM with 32 KB BIOS">
+        <figcaption>The 32 KB setting is remembered for the next launch.</figcaption>
+      </figure>
+    </div>
+
+    <div class="note">
+      Choose 32 KB only when the FM18W08 mod and the modified BIOS expose the full 32 KB, with the extra address lines connected. If the memory still mirrors the first 8 KB, a 32 KB write can overwrite the original saves. Keep the size setting matched to the console.
+    </div>
+    <div class="note">
+      <strong>32 KB FRAM with physical bank switches:</strong> use the standard <strong>8 KB, standard internal backup RAM</strong> setting. Set the bank switches to the bank you want to back up or write, then run the transfer. Each transfer covers the 8 KB bank selected by the switches. To save every bank, repeat the backup for each switch position and keep a separate file for each bank.
+    </div>
+
+    <div class="steps">
+      <article class="step">
+        <img class="shot" src="img/screen-menu.png" alt="Disc menu version 1.2 showing 8 KB and 32 KB button controls">
+        <div>
+          <span class="num">Disc controls</span>
+          <h3>Choose the size on the console</h3>
+          <p>On the version 1.2 disc menu, START dumps 8 KB and C restores 8 KB. A dumps 32 KB and B restores 32 KB. When you use the PC app, it sends the command that matches the selected size, so you can leave the menu on screen.</p>
+        </div>
+      </article>
+      <article class="step feature-step">
+        <img class="ui-shot" src="img/ui-size-32kb.png" alt="PC app showing the 32 KB backup RAM size selected">
+        <div>
+          <span class="num">PC app</span>
+          <h3>Back up or write 32 KB</h3>
+          <p>Select the 32 KB size, then use Back up console or Write file to console as usual. A file written to the console must be the same length as the selected size. The app refuses an 8 KB file while 32 KB is selected, and it refuses a 32 KB file while 8 KB is selected.</p>
+          <p>Burn the updated disc and flash the updated Nano firmware, which announces <code>SCD-BRIDGE v3</code>, before using 32 KB transfers.</p>
+        </div>
+      </article>
+      <article class="step">
+        <img class="shot" src="img/screen-done-32kb.png" alt="Green result screen reading DONE! 32768 BYTES OK!">
+        <div>
+          <span class="num">Result</span>
+          <h3>Check the 32 KB result</h3>
+          <p>A finished 32 KB transfer shows <span class="ok">DONE! 32768 BYTES OK!</span> on a green screen. The progress counter ends at <code>0x8000</code>. After a write, the console also reads the memory back and compares it before showing this result.</p>
+        </div>
+      </article>
+    </div>
+
+    <p>The Save library uses the same size setting. An empty 32 KB image has 509 free blocks, compared with 125 free blocks in an empty 8 KB image.</p>
+    <p>On the command line, add <code>--size 32</code>. Without that option, the command line uses the size saved by the PC app.</p>
     <pre><code>python scd_bram.py dump COM12 backup-32k.brm --size 32
 python scd_bram.py restore COM12 backup-32k.brm --size 32</code></pre>
 
-    <h2 style="margin-top:2rem">Separate and swap individual saves</h2>
-    <p>Open the Save library tab in the PC app. Choose Import saves from backup to split a backup into one file per game save. Those files stay in the <code>save_library</code> folder next to the app, so the PC can keep more saves than the console can hold at once.</p>
-    <p>Click the saves you want on the console. Create RAM set writes those saves to a new backup file at the selected backup RAM size, 8192 or 32768 bytes. Saves imported from an 8 KB backup can be placed into a 32 KB set. Upload selected set writes that selection to the console and replaces the console's current internal backup RAM. Back up the console before uploading a new set if it contains saves you have not imported yet.</p>
-    <p>Only one version of a save name can be in a set. If the selected saves need more room than internal backup RAM has, the app reports how many blocks are missing and leaves the console unchanged.</p>
+    <h2 id="saves" style="margin-top:2rem">Separate and swap individual saves</h2>
+    <p>The Save library tab separates a backup into one file for each game save. You can then choose which of those saves go into a new RAM set and upload that set to the console. The library stays on the PC in the <code>save_library</code> folder next to the app, so it can hold more saves than fit on the console at once. That makes it possible to swap save sets as you switch between games.</p>
 
-    <h2 style="margin-top:2rem">Result screens</h2>
+    <div class="steps">
+      <article class="step feature-step">
+        <img class="ui-shot" src="img/ui-save-library-import.png" alt="Save library tab listing four imported game saves, with none selected">
+        <div>
+          <span class="num">Step 1</span>
+          <h3>Import saves from a backup</h3>
+          <p>After a backup, the app offers to separate its saves. You can also open the Save library tab and choose <strong>Import saves from backup</strong>. Each save appears as its own row, with its name, block count, and whether it uses protection. The From column shows the backup it came from.</p>
+          <p>The first copy of a save is stored as <code>NAME.scdsave</code>, for example <code>GA_LUNAR_01.scdsave</code>. Importing the same contents again keeps the existing library copy.</p>
+          <p>If a save with that name is already in the library and the new copy is different, the app asks what to do. <strong>Replace selected version</strong> overwrites the library file you select. <strong>Save new version</strong> keeps the existing file and stores the new copy as <code>NAME__v002.scdsave</code>, then <code>NAME__v003.scdsave</code>, and so on. <strong>Skip this save</strong> leaves that save unchanged. <strong>Cancel import</strong> stops the remaining saves from being imported. The version suffix is only in the library filename. When the selected saves are rebuilt into a RAM set, the console receives the original save name stored inside the file.</p>
+          <img class="ui-shot" src="img/ui-save-version.png" alt="Dialog asking whether to replace an existing GA_LUNAR_01 library file or save a new version named GA_LUNAR_01__v002.scdsave" style="margin-top:12px">
+        </div>
+      </article>
+      <article class="step feature-step">
+        <img class="ui-shot" src="img/ui-save-library.png" alt="Save library with two saves marked for use and 61 blocks remaining for an 8 KB RAM set">
+        <div>
+          <span class="num">Step 2</span>
+          <h3>Select the saves for a set</h3>
+          <p>Click a row to include or exclude it. A checked row shows <code>[x]</code> in the Use column. The status line reports how many saves are selected, the size of the RAM set, and how many blocks would remain free.</p>
+          <p>In this example, FORMULA_ONE and GA_LUNAR_01 are selected for an 8 KB set, and 61 blocks would remain free. Only one version of a save name can be in a set.</p>
+        </div>
+      </article>
+      <article class="step feature-step">
+        <img class="ui-shot" src="img/ui-save-library-32kb.png" alt="Save library with all four saves selected for a 32 KB RAM set and 417 blocks remaining">
+        <div>
+          <span class="num">Step 3</span>
+          <h3>Create or upload the set</h3>
+          <p><strong>Create RAM set</strong> writes the selected saves to a new backup file. The file is 8192 or 32768 bytes, matching the Backup RAM size setting. Saves imported from an 8 KB backup can be placed into a 32 KB set. Here all four saves are selected for a 32 KB set, with 417 blocks remaining free.</p>
+          <p><strong>Upload selected set to console</strong> builds that set and writes it to the console. It replaces the console's current internal backup RAM, so saves that are only on the console and are outside the selection will no longer be there. Back up the console before uploading a new set if it contains saves you have not imported yet.</p>
+          <p>If the selected saves need more room than the selected size holds, the app reports how many blocks are missing and leaves the console unchanged.</p>
+        </div>
+      </article>
+    </div>
+
+    <h2 id="results" style="margin-top:2rem">Result screens</h2>
     <div class="grid">
       <figure>
         <img class="shot" src="img/screen-writing.png" alt="Amber screen while the tool writes backup RAM">
@@ -281,7 +428,7 @@ python scd_bram.py restore COM12 backup-32k.brm --size 32</code></pre>
         <figcaption>A red CRC error means backup RAM was not written.</figcaption>
       </figure>
     </div>
-    <p>The menu, dump, and receive screenshots were captured from the emulator running this disc image. The write, done, and CRC screens use the same font and layout the tool draws.</p>
+    <p>The dump and receive screenshots were captured from the emulator running an earlier disc image. The version 1.2 menu, the 32 KB result, and the write, done, and CRC screens use the same font and layout the tool draws.</p>
     <p>After a transfer, reset the console before starting a game. To inspect save names without deleting them, open the CD player memory screen and choose ERASE ITEM RAM, then leave without confirming a delete.</p>
 
     <section class="donate" id="donate">

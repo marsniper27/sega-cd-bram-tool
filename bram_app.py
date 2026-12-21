@@ -6,11 +6,13 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from bram_files import (
+    SAVE_EXT,
     build_image,
     extract_to_library,
     free_blocks_for,
     list_saves,
     load_library,
+    safe_name,
 )
 from bram_link import (
     CMD_PING,
@@ -107,6 +109,7 @@ class App(tk.Tk):
             body,
             text="Choose 32 KB only for an FM18W08 mod whose BIOS and address wiring expose the full 32 KB. "
             "A 32 KB write on memory that still mirrors the first 8 KB can overwrite the original saves. "
+            "With a 32 KB FRAM that uses physical bank switches, use the 8 KB setting and set the switches to the bank you want to back up or write. "
             "This choice is remembered the next time the app opens.",
             fg=CREAM,
             bg=PANEL,
@@ -375,14 +378,84 @@ class App(tk.Tk):
         if path:
             self.import_path(path)
 
+    def ask_existing_save(self, save, existing, source):
+        dialog = tk.Toplevel(self)
+        dialog.title("Save already in the library")
+        dialog.configure(bg=PANEL)
+        dialog.transient(self)
+        dialog.resizable(False, False)
+        choice = {"action": "cancel", "target": None}
+
+        tk.Label(
+            dialog,
+            text=f"{save.display_name} is already in the save library, and the copy in {source} is different.",
+            fg=WHITE,
+            bg=PANEL,
+            wraplength=520,
+            justify="left",
+            font=("Segoe UI", 11, "bold"),
+        ).pack(anchor="w", padx=16, pady=(16, 8))
+        tk.Label(
+            dialog,
+            text="Replace an existing library file, or keep it and save this copy as a new version. "
+            "New versions are named like "
+            + f"{safe_name(save.name)}__v002{SAVE_EXT}. "
+            "The version suffix stays in the library filename and is not written into the save name on the console.",
+            fg=CREAM,
+            bg=PANEL,
+            wraplength=520,
+            justify="left",
+        ).pack(anchor="w", padx=16, pady=(0, 8))
+
+        tk.Label(dialog, text="Existing versions", fg=AMBER, bg=PANEL, font=("Segoe UI", 10, "bold")).pack(anchor="w", padx=16)
+        versions = tk.Listbox(dialog, height=min(6, max(2, len(existing))), width=110, exportselection=False)
+        for path, stored in existing:
+            source_name = stored.source.split(" / ")[0]
+            versions.insert("end", f"{path.name}    {stored.blocks} blocks    from {source_name}")
+        versions.selection_set(0)
+        versions.pack(fill="x", padx=16, pady=(4, 10))
+
+        def finish(action):
+            choice["action"] = action
+            if action == "replace":
+                selected = versions.curselection()
+                index = selected[0] if selected else 0
+                choice["target"] = existing[index][0]
+            dialog.destroy()
+
+        buttons = tk.Frame(dialog, bg=PANEL)
+        buttons.pack(fill="x", padx=16, pady=(0, 16))
+        ttk.Button(buttons, text="Replace selected version", command=lambda: finish("replace")).pack(side="left")
+        ttk.Button(buttons, text="Save new version", command=lambda: finish("new")).pack(side="left", padx=8)
+        ttk.Button(buttons, text="Skip this save", command=lambda: finish("skip")).pack(side="left")
+        ttk.Button(buttons, text="Cancel import", command=lambda: finish("cancel")).pack(side="right")
+        dialog.protocol("WM_DELETE_WINDOW", lambda: finish("cancel"))
+        dialog.update_idletasks()
+        dialog.grab_set()
+        dialog.wait_window()
+        return choice["action"], choice["target"]
+
     def import_path(self, path):
         try:
-            written = extract_to_library(path, LIBRARY)
+            result = extract_to_library(path, LIBRARY, decide=self.ask_existing_save)
         except Exception as exc:
             messagebox.showerror("Save library", str(exc))
             return
         self.refresh_library()
-        self.library_status.set(f"Separated {len(written)} saves from {Path(path).name}. " + self.library_status.get())
+        parts = [f"Separated saves from {Path(path).name}."]
+        if result["added"]:
+            parts.append(f"Added {len(result['added'])}.")
+        if result["replaced"]:
+            parts.append("Replaced " + ", ".join(item.name for item in result["replaced"]) + ".")
+        if result["versions"]:
+            parts.append("Saved new versions: " + ", ".join(item.name for item in result["versions"]) + ".")
+        if result["unchanged"]:
+            parts.append("Already in the library: " + ", ".join(result["unchanged"]) + ".")
+        if result["skipped"]:
+            parts.append("Skipped: " + ", ".join(result["skipped"]) + ".")
+        if result["cancelled"]:
+            parts.append("The rest of the import was cancelled.")
+        self.library_status.set(" ".join(parts) + " " + self.library_status.get())
 
     def selected_saves(self):
         selected = [self.library_items[key] for key in self.tree.get_children() if key in self.checked]
