@@ -10,19 +10,26 @@ Guide: https://marsniper27.github.io/sega-cd-bram-tool/
 
 ## What is not in this repository
 
-A bootable disc image has to start with the security block from a US Sega CD disc. That data is not included. Build the image from Track 01 of a US Sega CD game you own. Save dumps are also left out.
+A bootable disc image has to start with the security code from a Sega CD disc of the same region as the console. That data is not included. Build the image from a US, Europe / PAL, or Japan Sega CD game you own. Save dumps are also left out.
 
 ## Build the disc image
 
 Install [Python 3](https://www.python.org/downloads/). The repository includes the assembled programs `ip.bin` and `sp.bin`, so SGDK is not required for a normal build.
 
+The **Build disc** tab in `bram_app.py` lets you choose a game `.cue`, `.iso`, or Track 01 `.bin` file and create the tool image and its cue sheet. Leave the region on Automatic to detect US, Europe / PAL, or Japan from the security code.
+
+Command line:
+
 ```bat
-python build_iso.py "D:\games\Your Game (Track 01).bin"
+python build_iso.py "D:\games\Your Game.cue"
+python build_iso.py "D:\games\Your Game (Track 01).bin" --region auto
 ```
+
+`--region` accepts `auto`, `us`, `europe`, or `japan`. For the shorter Europe / PAL and Japan security codes, the builder fills the space before the tool program with `NOP` instructions. In RetroArch with Genesis Plus GX, the US build and the Europe / PAL build both reached the BRAM tool menu. The Europe / PAL and Japan builds have not been tested on those consoles, and the Japan build has not been booted in the emulator.
 
 Use `--assemble` only if you change `ip.s` or `sp.s`. That path needs SGDK's `as.exe` and `objcopy.exe`. Set `GDK` if SGDK is not at `G:\retro\Sega CD\sgdk211`.
 
-Burn `scd_bram_tool.cue` with ImgBurn at 4x, or another low speed, for the best chance of a Sega CD reading the disc. Keep `scd_bram_tool.iso` beside the cue sheet. The image is MODE1/2048 and is meant for a US console BIOS.
+Burn `scd_bram_tool.cue` with ImgBurn at 4x, or another low speed, for the best chance of a Sega CD reading the disc. Keep `scd_bram_tool.iso` beside the cue sheet. The image is MODE1/2048 and boots on a console whose region matches the security code from the donor game.
 
 ## Flash the Nano
 

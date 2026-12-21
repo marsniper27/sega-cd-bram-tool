@@ -14,6 +14,8 @@ from bram_files import (
     load_library,
     safe_name,
 )
+from build_iso import REGIONS, BuildError, detect_region, read_sector0, resolve_donor
+from build_iso import build_image as build_disc_image
 from bram_link import (
     CMD_PING,
     dump_bram,
@@ -68,10 +70,13 @@ class App(tk.Tk):
         tabs.pack(fill="both", expand=True, padx=18, pady=(0, 18))
         transfer = tk.Frame(tabs, bg=PANEL)
         library = tk.Frame(tabs, bg=PANEL)
+        disc = tk.Frame(tabs, bg=PANEL)
         tabs.add(transfer, text="Transfer")
         tabs.add(library, text="Save library")
+        tabs.add(disc, text="Build disc")
         self.build_transfer(transfer)
         self.build_library(library)
+        self.build_disc(disc)
         self.refresh_ports()
         self.refresh_library()
 
@@ -179,6 +184,119 @@ class App(tk.Tk):
             return
         self.set_status(f"Backup RAM size set to {self.memory_size // 1024} KB. This choice is saved for the next launch.")
         self.update_library_status()
+
+    def build_disc(self, body):
+        self.donor_path = tk.StringVar()
+        self.region_choice = tk.StringVar(value="Automatic")
+        self.disc_status = tk.StringVar(
+            value="Choose a Sega CD game image or cue sheet from the same region as your console."
+        )
+
+        tk.Label(
+            body,
+            text="Build a bootable BRAM tool disc from a Sega CD game you own. The game supplies only the boot header and the regional security code. The tool programs are included with this app.",
+            fg=CREAM,
+            bg=PANEL,
+            wraplength=780,
+            justify="left",
+        ).pack(anchor="w", padx=14, pady=(14, 8))
+
+        row = tk.Frame(body, bg=PANEL)
+        row.pack(fill="x", padx=14, pady=6)
+        tk.Label(row, text="Game image", fg=WHITE, bg=PANEL, font=("Segoe UI", 10, "bold")).pack(side="left")
+        ttk.Entry(row, textvariable=self.donor_path).pack(side="left", fill="x", expand=True, padx=8)
+        ttk.Button(row, text="Choose game...", command=self.choose_donor).pack(side="left")
+
+        region_row = tk.Frame(body, bg=PANEL)
+        region_row.pack(fill="x", padx=14, pady=6)
+        tk.Label(region_row, text="Region", fg=WHITE, bg=PANEL, font=("Segoe UI", 10, "bold")).pack(side="left")
+        self.region_labels = {"Automatic": "auto", "US": "us", "Europe / PAL": "europe", "Japan": "japan"}
+        ttk.Combobox(
+            region_row,
+            textvariable=self.region_choice,
+            values=list(self.region_labels),
+            width=18,
+            state="readonly",
+        ).pack(side="left", padx=8)
+        ttk.Button(region_row, text="Build disc image", command=self.create_disc).pack(side="left", padx=8)
+
+        tk.Label(
+            body,
+            text="Automatic reads the security code and uses the matching region. The donor game must match the region of the console that will boot the disc. "
+            "For a Europe / PAL or Japan security code, the builder fills the space after that shorter code with NOP instructions so the console continues into the tool.",
+            fg=CREAM,
+            bg=PANEL,
+            wraplength=780,
+            justify="left",
+        ).pack(anchor="w", padx=14, pady=(6, 8))
+
+        tk.Label(body, textvariable=self.disc_status, fg=AMBER, bg=PANEL, wraplength=780, justify="left").pack(anchor="w", padx=14, pady=8)
+        self.disc_log = tk.Text(body, height=12, wrap="word", bg="#0c1b2c", fg=CREAM, insertbackground=CREAM, relief="flat")
+        self.disc_log.pack(fill="both", expand=True, padx=14, pady=(0, 14))
+
+    def disc_log_line(self, text):
+        self.disc_log.insert("end", text + "\n")
+        self.disc_log.see("end")
+
+    def choose_donor(self):
+        path = filedialog.askopenfilename(
+            title="Choose a Sega CD game image or cue sheet",
+            filetypes=[
+                ("Sega CD image or cue sheet", "*.cue *.iso *.bin"),
+                ("Cue sheet", "*.cue"),
+                ("Disc image", "*.iso *.bin"),
+                ("All files", "*.*"),
+            ],
+        )
+        if not path:
+            return
+        self.donor_path.set(path)
+        try:
+            image = resolve_donor(path)
+            sector = read_sector0(image)
+            if sector[:14] != b"SEGADISCSYSTEM":
+                raise BuildError("This file is not a Sega CD Track 01 image.")
+            detected, _size = detect_region(sector)
+        except Exception as exc:
+            self.disc_status.set(str(exc))
+            return
+        if detected:
+            label = REGIONS[detected]["label"]
+            self.disc_status.set(f"Detected {label} security code in {Path(image).name}.")
+            self.disc_log_line(f"Selected {path}")
+            self.disc_log_line(f"Track 01: {image}")
+            self.disc_log_line(f"Detected region: {label}")
+        else:
+            self.disc_status.set("The security code in this file was not recognized as US, Europe / PAL, or Japan.")
+
+    def create_disc(self):
+        donor = self.donor_path.get().strip()
+        if not donor:
+            messagebox.showerror("Build disc", "Choose a Sega CD game image or cue sheet.")
+            return
+        output = filedialog.asksaveasfilename(
+            title="Save the BRAM tool disc image",
+            defaultextension=".iso",
+            initialfile="scd_bram_tool.iso",
+            initialdir=str(Path(__file__).resolve().parent),
+            filetypes=[("Disc image", "*.iso"), ("All files", "*.*")],
+        )
+        if not output:
+            return
+        region = self.region_labels.get(self.region_choice.get(), "auto")
+        try:
+            result = build_disc_image(donor, output, region)
+        except Exception as exc:
+            self.disc_status.set(str(exc))
+            messagebox.showerror("Build disc", str(exc))
+            return
+        message = (
+            f"Built {result['output']} using the {result['region_label']} security code.\n"
+            f"Cue sheet: {result['cue']}\n"
+            "Burn the cue sheet with ImgBurn at 4x. Keep the ISO beside the cue sheet."
+        )
+        self.disc_status.set(message)
+        self.disc_log_line(message)
 
     def refresh_ports(self):
         ports = list_serial_ports()

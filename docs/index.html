@@ -195,10 +195,10 @@
     <section class="card" id="requirements">
       <h2>What you need</h2>
       <ul>
-        <li>A US Sega CD and a controller in port 1.</li>
+        <li>A Sega CD and a controller in port 1. The standard 8 KB read and write were tested on a US console with stock backup RAM.</li>
         <li>An Arduino Nano, including clones that need the old bootloader, plus a USB cable.</li>
         <li>A cable from controller port 2 to the Nano. A spare controller cable can be used for this.</li>
-        <li>A blank CD-R, <a href="https://www.imgburn.com/">ImgBurn</a>, and Track 01 of a US Sega CD game you own, used only to supply the boot header.</li>
+        <li>A blank CD-R, <a href="https://www.imgburn.com/">ImgBurn</a>, and a Sega CD game you own from the same region as the console, used only to supply the boot header and security code. The game can be a <code>.cue</code>, <code>.iso</code>, or Track 01 <code>.bin</code> file.</li>
         <li><a href="https://www.python.org/downloads/">Python 3</a>. The repository already includes the assembled disc programs, so the Sega CD assembler is not required.</li>
         <li>The <a href="https://www.arduino.cc/en/software">Arduino IDE</a> or <a href="https://platformio.org/install/ide?install=vscode">PlatformIO</a>, to flash the Nano.</li>
       </ul>
@@ -224,13 +224,34 @@
     </table>
 
     <h2 id="disc" style="margin-top:2rem">Build and burn the disc</h2>
-    <p>The repository does not include a bootable image. A Sega CD disc must begin with the security block from a real US disc. It does include the assembled tool programs, <code>ip.bin</code> and <code>sp.bin</code>, so a normal build only needs Python 3 and your own game track.</p>
-    <ol>
-      <li>Install <a href="https://www.python.org/downloads/">Python 3</a>. During setup, enable the option that adds Python to PATH.</li>
-      <li>Download this repository from <a href="https://github.com/marsniper27/sega-cd-bram-tool">GitHub</a> and open a terminal in that folder.</li>
-      <li>Build the image from Track 01 of a US Sega CD game you own:</li>
-    </ol>
-    <pre>python build_iso.py "D:\games\Your Game (Track 01).bin"</pre>
+    <p>The repository does not include a bootable image. A Sega CD disc must begin with the security code from a real Sega CD game of the same region as the console. The repository includes the assembled tool programs, <code>ip.bin</code> and <code>sp.bin</code>.</p>
+    <p>The PC app can build the image for you. Open the <strong>Build disc</strong> tab, choose the game image or its cue sheet, and choose where to save the tool image.</p>
+
+    <div class="steps">
+      <article class="step feature-step">
+        <img class="ui-shot" src="img/ui-build-disc.png" alt="Build disc tab with a game cue sheet selected and the US security code detected">
+        <div>
+          <span class="num">Step 1</span>
+          <h3>Choose the game</h3>
+          <p>Click <strong>Choose game...</strong> and select a <code>.cue</code>, <code>.iso</code>, or Track 01 <code>.bin</code> file for a Sega CD game you own. If you select a cue sheet, the app uses Track 01 from that cue sheet.</p>
+          <p>Leave <strong>Region</strong> on <strong>Automatic</strong>. The app identifies the US, Europe / PAL, or Japan security code in the game and reports the region it found. Use a game from the same region as the console that will boot the tool disc.</p>
+        </div>
+      </article>
+      <article class="step feature-step">
+        <img class="ui-shot" src="img/ui-build-disc-done.png" alt="Build disc tab after the disc image and cue sheet were created">
+        <div>
+          <span class="num">Step 2</span>
+          <h3>Build the image</h3>
+          <p>Click <strong>Build disc image</strong> and choose the output file. The default name is <code>scd_bram_tool.iso</code>. The app also writes a matching <code>.cue</code> file beside it.</p>
+          <p>The Europe / PAL security code is 1390 bytes, and the Japan security code is 342 bytes. The US security code is 1412 bytes, and the tool program starts immediately after it. For Europe / PAL and Japan, the builder copies that region's security code unchanged and fills the remaining space before the tool program with 68000 <code>NOP</code> instructions, so execution continues into the tool.</p>
+          <p>If you select a region that does not match the security code in the game, the app stops and tells you which region it found. In RetroArch with Genesis Plus GX, the US build and the Europe / PAL build both reached the BRAM tool menu. The Europe / PAL build used the Europe security code and the Europe BIOS. Neither regional build has been tested on Europe / PAL or Japan hardware, and the Japan build has not been booted in the emulator.</p>
+        </div>
+      </article>
+    </div>
+
+    <p>You can also build from the command line. <code>--region</code> accepts <code>auto</code>, <code>us</code>, <code>europe</code>, or <code>japan</code>, and defaults to <code>auto</code>:</p>
+    <pre>python build_iso.py "D:\games\Your Game.cue"
+python build_iso.py "D:\games\Your Game (Track 01).bin" --region auto -o scd_bram_tool.iso</pre>
     <p>SGDK is needed only if you change <code>ip.s</code> or <code>sp.s</code> and rebuild those programs with <code>python build_iso.py --assemble "..."</code>.</p>
     <div class="card">
       <h3>Burn with ImgBurn at 4x</h3>
@@ -241,7 +262,7 @@
         <li>Set the write speed to 4x.</li>
         <li>Start the burn, and verify the disc if ImgBurn offers that option.</li>
       </ol>
-      <p>This build targets a US BIOS.</p>
+      <p>The disc boots on a console whose region matches the security code copied from the donor game.</p>
     </div>
 
     <h2 id="nano" style="margin-top:2rem">Flash the Nano</h2>
